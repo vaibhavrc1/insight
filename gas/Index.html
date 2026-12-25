@@ -22,7 +22,7 @@
 
   <?!= include('Styles'); ?>
 </head>
-<body class="vault-locked" data-env-theme="firefly">
+<body class="vault-locked app-booting" data-env-theme="firefly">
   <script>(function(){try{var t=localStorage.getItem('insight_env_theme');if(t==='firefly'||t==='ocean'||t==='nightsky')document.body.setAttribute('data-env-theme',t);}catch(e){}})();</script>
   <!-- Living Background-Reactive Theme Canvas -->
   <canvas id="theme-bg-canvas" aria-hidden="true"></canvas>
@@ -153,8 +153,9 @@
         </div>
       </div>
       <div class="loading-text-title">Insight</div>
-      <div class="loading-text-sub">Connecting with Google Sheets...</div>
+      <div class="loading-text-sub" id="loading-status-text">Connecting with Google Sheets...</div>
       <div class="loading-progress-track">
+        <div class="loading-progress-fill" id="loading-progress-fill"></div>
         <div class="loading-progress-shimmer"></div>
       </div>
     </div>

@@ -1283,7 +1283,26 @@ function observeRevealItems() {
 
   var VAULT_UNLOCK_DONE_AT = 0;
 
+  function setBootLoaderProgress(pct, msg) {
+    var fill = document.getElementById('loading-progress-fill');
+    var sub = document.getElementById('loading-status-text');
+    if (fill && typeof pct === 'number') fill.style.width = Math.max(8, Math.min(100, pct)) + '%';
+    if (sub && msg) sub.textContent = msg;
+  }
+  function showBootLoader(msg, pct) {
+    var el = document.getElementById('app-loading-screen');
+    if (el) {
+      el.classList.remove('is-hidden', 'fade-out');
+    }
+    setBootLoaderProgress(pct || 28, msg || 'Connecting with Google Sheets...');
+  }
+
   function unlockVault(immediate) {
+    // Keep app-booting ON until ALL portfolio data & charts are rendered into memory!
+    if (!APP_STATE) {
+      document.body.classList.add('app-booting');
+      showBootLoader('Loading portfolio data...', 34);
+    }
     document.body.classList.remove('vault-locked');
     var overlay = document.getElementById('pin-vault-screen');
     if (overlay) {
@@ -1302,9 +1321,11 @@ function observeRevealItems() {
     currentEnteredPin = "";
 
     setTimeout(function() {
-      syncAllGliders(false);
-      syncAllSegmentGliders(false);
-    }, immediate ? 120 : 300);
+      if (!document.body.classList.contains('app-booting')) {
+        syncAllGliders(false);
+        syncAllSegmentGliders(false);
+      }
+    }, immediate ? 120 : 460);
   }
 
   function lockVault(silent, customStatus) {
@@ -1316,6 +1337,9 @@ function observeRevealItems() {
       try { google.script.run.logoutVault(oldToken); } catch (e) {}
     }
     if (window.__resetDashEntrance) window.__resetDashEntrance();
+    APP_STATE = null;
+    document.body.classList.add('app-booting');
+    showBootLoader('Connecting with Google Sheets...', 18);
 
     if (typeof closeNoteModal === 'function') closeNoteModal();
     if (typeof closeMonthDetailOverlay === 'function') closeMonthDetailOverlay();
@@ -5584,44 +5608,103 @@ function observeRevealItems() {
     }
   }
 
-  /* === Override loadStateData & Hero + Dashboard === */
+  /* === Override loadStateData & Hero + Dashboard (Zero-Leak Memory-Ready Boot Gate) === */
+  var APP_BOOT_REVEAL_TOKEN = 0;
   function loadStateData(data) {
     APP_STATE = data;
     LOANS = Array.isArray(data.loans) ? data.loans.slice() : [];
+    var isInitialBoot = document.body.classList.contains('app-booting');
     var loader = document.getElementById('app-loading-screen');
-    if (loader) {
-      var waitMs = Math.max(0, (typeof VAULT_UNLOCK_DONE_AT === 'number' ? VAULT_UNLOCK_DONE_AT : 0) - Date.now());
-      setTimeout(function() {
-        var el = document.getElementById('app-loading-screen');
-        if (el) {
-          el.classList.add('fade-out');
-          setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 340);
-        }
-        var activeView = document.querySelector('.view-section.active');
-        if (activeView) {
-          if (activeView.id === 'view-dashboard' && window.playDashboardEntrance) {
-            window.playDashboardEntrance(true);
-          } else {
-            activeView.classList.add('tab-hologram-landing');
-            requestAnimationFrame(function() { triggerUnifiedGlassFlare(activeView); });
-            setTimeout(function() { activeView.classList.remove('tab-hologram-landing'); }, 3200);
-          }
-        }
-      }, waitMs);
-    }
+    var hasVisibleLoader = Boolean(loader && !loader.classList.contains('is-hidden'));
+
+    if (hasVisibleLoader) setBootLoaderProgress(62, 'Building charts & analytics...');
+
     if (data.summary && data.summary.avgRecentMonthly) {
       var simSlider = document.getElementById('sim-monthly');
       if (simSlider) simSlider.value = Math.min(300000, Math.max(10000, Math.round(data.summary.avgRecentMonthly / 5000) * 5000));
     }
-    try { renderDashboard(data); } catch (e) { console.error('renderDashboard:', e); }
-    try { renderYearlyView(data); } catch (e) { console.error('renderYearlyView:', e); }
-    try { renderLoansView(); } catch (e) { console.error('renderLoansView:', e); }
-    try { runYearSimulator(); } catch (e) { console.error('runYearSimulator:', e); }
-    try { renderMilestones(); } catch (e) { console.error('renderMilestones:', e); }
-    try { initFormDefaults(data); } catch (e) { console.error('initFormDefaults:', e); }
-    try { renderHistory(data); } catch (e) { console.error('renderHistory:', e); }
-    scrollTimelineChartsToLatest();
-    setTimeout(function() { syncAllGliders(false); syncAllSegmentGliders(false); }, 60);
+
+    function renderAllViewsIntoMemory() {
+      try { renderDashboard(data); } catch (e) { console.error('renderDashboard:', e); }
+      try { renderYearlyView(data); } catch (e) { console.error('renderYearlyView:', e); }
+      try { renderLoansView(); } catch (e) { console.error('renderLoansView:', e); }
+      try { runYearSimulator(); } catch (e) { console.error('runYearSimulator:', e); }
+      try { renderMilestones(); } catch (e) { console.error('renderMilestones:', e); }
+      try { initFormDefaults(data); } catch (e) { console.error('initFormDefaults:', e); }
+      try { renderHistory(data); } catch (e) { console.error('renderHistory:', e); }
+      scrollTimelineChartsToLatest();
+    }
+
+    function revealReadyApp() {
+      var el = document.getElementById('app-loading-screen');
+      document.body.classList.remove('app-booting');
+      if (typeof syncAllGliders === 'function') syncAllGliders(false);
+      if (typeof syncAllSegmentGliders === 'function') syncAllSegmentGliders(false);
+      if (el && !el.classList.contains('is-hidden')) {
+        setBootLoaderProgress(100, 'Ready');
+        el.classList.add('fade-out');
+        setTimeout(function() {
+          el.classList.add('is-hidden');
+          el.classList.remove('fade-out');
+        }, 540);
+      }
+      var activeView = document.querySelector('.view-section.active');
+      if (activeView) {
+        if (activeView.id === 'view-dashboard' && window.playDashboardEntrance) {
+          window.playDashboardEntrance(true);
+        } else {
+          activeView.classList.add('tab-hologram-landing');
+          requestAnimationFrame(function() { triggerUnifiedGlassFlare(activeView); });
+          setTimeout(function() { activeView.classList.remove('tab-hologram-landing'); }, 3200);
+        }
+      }
+    }
+
+    if (!isInitialBoot && !hasVisibleLoader) {
+      renderAllViewsIntoMemory();
+      setTimeout(function() { syncAllGliders(false); syncAllSegmentGliders(false); }, 60);
+      return;
+    }
+
+    // Wait cleanly for Chart.js CDN (max 2.5s safety cap), render EVERYTHING in memory,
+    // wait for web fonts (max 900ms cap) + minimum unlock dwell + 2 painted frames before revealing!
+    var bootTok = ++APP_BOOT_REVEAL_TOKEN;
+    var waitStart = Date.now();
+    var minDwell = Math.max(480, (typeof VAULT_UNLOCK_DONE_AT === 'number' ? VAULT_UNLOCK_DONE_AT : 0) - Date.now());
+
+    function proceedAfterCharts() {
+      if (bootTok !== APP_BOOT_REVEAL_TOKEN) return;
+      if (hasVisibleLoader) setBootLoaderProgress(84, 'Finalizing dashboard...');
+      renderAllViewsIntoMemory();
+
+      var fontsPromise = (document.fonts && document.fonts.ready)
+        ? Promise.race([document.fonts.ready, new Promise(function(res) { setTimeout(res, 850); })])
+        : Promise.resolve();
+
+      fontsPromise.then(function() {
+        if (bootTok !== APP_BOOT_REVEAL_TOKEN) return;
+        var rem = Math.max(0, minDwell - (Date.now() - waitStart));
+        setTimeout(function() {
+          if (bootTok !== APP_BOOT_REVEAL_TOKEN) return;
+          // 2 paint frames guarantee all Chart.js canvases and layout boxes are rasterized in memory
+          requestAnimationFrame(function() {
+            requestAnimationFrame(function() {
+              if (bootTok !== APP_BOOT_REVEAL_TOKEN) return;
+              revealReadyApp();
+            });
+          });
+        }, rem);
+      });
+    }
+
+    (function waitForChartLib(tries) {
+      if (bootTok !== APP_BOOT_REVEAL_TOKEN) return;
+      if (typeof Chart !== 'undefined' || tries >= 50) {
+        proceedAfterCharts();
+      } else {
+        setTimeout(function() { waitForChartLib(tries + 1); }, 50);
+      }
+    })(0);
   }
   function setHeroMode(m) {
     HERO_MODE = m;
@@ -6742,6 +6825,12 @@ function observeRevealItems() {
     var LAST_PHYS_T = performance.now();
     var LAST_CHART_REDRAW = 0;
     var PAGE_HIDDEN = document.hidden;
+    var IS_MOBILE_PERF = Boolean(window.matchMedia && window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches);
+    var FRAME_MIN_MS = IS_MOBILE_PERF ? 48 : 32; // ~20fps calm mobile, ~30fps desktop
+    window.addEventListener('resize', function() {
+      IS_MOBILE_PERF = Boolean(window.matchMedia && window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches);
+      FRAME_MIN_MS = IS_MOBILE_PERF ? 48 : 32;
+    });
 
     function syncThemeUi() {
       document.body.setAttribute('data-env-theme', THEME);
@@ -7088,19 +7177,21 @@ function observeRevealItems() {
         });
       }
       VIS_SMALLS = [];
-      var seen = new Set();
-      var sel = '.brand-orb,.nav-well,.segment-well,.glow-badge,.pillar-icon,.btn-emissive,.btn-subtle,.roller-trigger,.btn-theme-header,.btn-lock-vault-header,.sync-pill,.liquid-table-wrap table tbody tr td';
-      var scopes = locked ? [] : [document.querySelector('.top-header'), document.getElementById('mobile-dock'), root];
-      scopes.forEach(function(sc) {
-        if (!sc) return;
-        sc.querySelectorAll(sel).forEach(function(el) {
-          if (seen.has(el)) return;
-          var r = el.getBoundingClientRect();
-          if (r.width < 6 || r.height < 4 || r.bottom < -20 || r.top > H + 20) return;
-          seen.add(el);
-          VIS_SMALLS.push({ el: el, cx: r.left + r.width * 0.5, cy: r.top + r.height * 0.5, lastOp: -1 });
+      if (!IS_MOBILE_PERF) {
+        var seen = new Set();
+        var sel = '.brand-orb,.nav-well,.segment-well,.glow-badge,.pillar-icon,.btn-emissive,.btn-subtle,.roller-trigger,.btn-theme-header,.btn-lock-vault-header,.sync-pill,.liquid-table-wrap table tbody tr td';
+        var scopes = locked ? [] : [document.querySelector('.top-header'), document.getElementById('mobile-dock'), root];
+        scopes.forEach(function(sc) {
+          if (!sc) return;
+          sc.querySelectorAll(sel).forEach(function(el) {
+            if (seen.has(el)) return;
+            var r = el.getBoundingClientRect();
+            if (r.width < 6 || r.height < 4 || r.bottom < -20 || r.top > H + 20) return;
+            seen.add(el);
+            VIS_SMALLS.push({ el: el, cx: r.left + r.width * 0.5, cy: r.top + r.height * 0.5, lastOp: -1 });
+          });
         });
-      });
+      }
       VIS_CHARTS = (typeof getVisibleChartInstances === 'function') ? getVisibleChartInstances(H) : [];
     }
 
@@ -7260,7 +7351,7 @@ function observeRevealItems() {
         }
       }
 
-      if (ACTIVE_LIGHTS.length && now - LAST_CHART_REDRAW > 50) {
+      if (!IS_MOBILE_PERF && ACTIVE_LIGHTS.length && now - LAST_CHART_REDRAW > 50) {
         for (var ci = 0; ci < VIS_CHARTS.length; ci++) {
           var ch = VIS_CHARTS[ci];
           if (!ch || !ch.canvas) continue;
@@ -7280,7 +7371,7 @@ function observeRevealItems() {
 
     function frame(now) {
       requestAnimationFrame(frame);
-      if (PAGE_HIDDEN || now - LAST_RENDER_T < 32) return;
+      if (PAGE_HIDDEN || now - LAST_RENDER_T < FRAME_MIN_MS) return;
       LAST_RENDER_T = now;
       var dt = Math.min(0.08, Math.max(0.01, (now - LAST_PHYS_T) / 1000));
       LAST_PHYS_T = now;
