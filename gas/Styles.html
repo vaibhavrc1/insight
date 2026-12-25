@@ -1073,7 +1073,7 @@
     will-change: opacity;
   }
 
-  /* 1. Soft global face sheen (3x wider beam aligned to exact viewport light plane via --flare-d) */
+  /* 1. Soft global face sheen (smoothly elevated to blend seamlessly into the curved glass shoulder) */
   .silk-prism-layer::before {
     content: "";
     position: absolute;
@@ -1083,41 +1083,43 @@
     background-image: linear-gradient(
       135deg,
       transparent calc(var(--flare-d, -900px) - 630px),
-      rgba(192, 132, 252, 0.045) calc(var(--flare-d, -900px) - 375px),
-      rgba(56, 189, 248, 0.085) calc(var(--flare-d, -900px) - 165px),
-      rgba(255, 255, 255, 0.145) var(--flare-d, -900px),
-      rgba(52, 211, 153, 0.080) calc(var(--flare-d, -900px) + 174px),
-      rgba(251, 191, 36, 0.042) calc(var(--flare-d, -900px) + 384px),
+      rgba(192, 132, 252, 0.055) calc(var(--flare-d, -900px) - 375px),
+      rgba(56, 189, 248, 0.11) calc(var(--flare-d, -900px) - 165px),
+      rgba(255, 255, 255, 0.185) var(--flare-d, -900px),
+      rgba(52, 211, 153, 0.10) calc(var(--flare-d, -900px) + 174px),
+      rgba(251, 191, 36, 0.05) calc(var(--flare-d, -900px) + 384px),
       transparent calc(var(--flare-d, -900px) + 645px)
     );
   }
 
-  /* 2. Thick 3D curved inner chamfer / meniscus refraction (3x wider band + deeper chamfer) */
+  /* 2. Feathered 3D curved inner glass shoulder (blurred so zero hard step/cut line ever shows) */
   .silk-prism-layer::after {
     content: "";
     position: absolute;
-    inset: 0;
+    inset: -2px;
     border-radius: inherit;
-    padding: 26px;
+    padding: 18px;
+    filter: blur(13px);
+    -webkit-filter: blur(13px);
     pointer-events: none !important;
     background-image:
       /* Opposite-corner subtle internal bounce (total internal reflection) */
       radial-gradient(
-        340px circle at var(--bounce-x, 100%) var(--bounce-y, 100%),
-        rgba(52, 211, 153, calc(var(--bounce-op, 0) * 0.22)) 0%,
-        rgba(56, 189, 248, calc(var(--bounce-op, 0) * 0.11)) 42%,
-        transparent 75%
+        360px circle at var(--bounce-x, 100%) var(--bounce-y, 100%),
+        rgba(52, 211, 153, calc(var(--bounce-op, 0) * 0.20)) 0%,
+        rgba(56, 189, 248, calc(var(--bounce-op, 0) * 0.10)) 45%,
+        transparent 78%
       ),
-      /* Offset inner chamfer glow */
+      /* Soft continuous curved shoulder fading smoothly into face sheen */
       linear-gradient(
         135deg,
-        transparent calc(var(--flare-d, -900px) - 324px),
-        rgba(192, 132, 252, 0.16) calc(var(--flare-d, -900px) - 156px),
-        rgba(56, 189, 248, 0.30) calc(var(--flare-d, -900px) - 42px),
-        rgba(255, 255, 255, 0.26) calc(var(--flare-d, -900px) + 18px),
-        rgba(52, 211, 153, 0.22) calc(var(--flare-d, -900px) + 114px),
-        rgba(251, 191, 36, 0.12) calc(var(--flare-d, -900px) + 234px),
-        transparent calc(var(--flare-d, -900px) + 366px)
+        transparent calc(var(--flare-d, -900px) - 420px),
+        rgba(192, 132, 252, 0.18) calc(var(--flare-d, -900px) - 210px),
+        rgba(56, 189, 248, 0.34) calc(var(--flare-d, -900px) - 70px),
+        rgba(255, 255, 255, 0.36) calc(var(--flare-d, -900px) + 10px),
+        rgba(52, 211, 153, 0.28) calc(var(--flare-d, -900px) + 130px),
+        rgba(251, 191, 36, 0.14) calc(var(--flare-d, -900px) + 270px),
+        transparent calc(var(--flare-d, -900px) + 440px)
       );
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
@@ -1125,51 +1127,51 @@
     mask-composite: exclude;
   }
 
-  /* 3. Thicker 3D outer rounded bevel rim — 3x wider corner lenses & rim sweep */
+  /* 3. Balanced outer rounded bevel rim — natural transition with zero blinding white step */
   .liquid-slab > .silk-bevel-rim,
   .silk-bevel-rim {
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    padding: 3.2px;
+    padding: 2px;
     pointer-events: none !important;
     z-index: 6;
     opacity: var(--flare-op, 0);
     will-change: opacity;
     background-image:
-      /* Leading rounded-corner specular crescent lens (follows exact perimeter entry point) */
+      /* Leading rounded-corner specular crescent lens (harmonized so additive sum stays soft) */
       radial-gradient(
-        288px circle at var(--arc1-x, -400px) var(--arc1-y, -400px),
-        rgba(255, 255, 255, 0.90) 0%,
-        rgba(186, 230, 253, 0.60) 28%,
-        rgba(56, 189, 248, 0.26) 56%,
-        transparent 78%
+        300px circle at var(--arc1-x, -400px) var(--arc1-y, -400px),
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(186, 230, 253, 0.28) 32%,
+        rgba(56, 189, 248, 0.14) 60%,
+        transparent 82%
       ),
-      /* Secondary refracted corner crescent (bends around opposite/trailing arc) */
+      /* Secondary refracted corner crescent */
       radial-gradient(
-        312px circle at var(--arc2-x, -400px) var(--arc2-y, -400px),
-        rgba(255, 255, 255, 0.70) 0%,
-        rgba(110, 231, 183, 0.44) 32%,
-        rgba(192, 132, 252, 0.20) 58%,
-        transparent 80%
+        320px circle at var(--arc2-x, -400px) var(--arc2-y, -400px),
+        rgba(255, 255, 255, 0.30) 0%,
+        rgba(110, 231, 183, 0.22) 34%,
+        rgba(192, 132, 252, 0.12) 60%,
+        transparent 82%
       ),
-      /* Continuous world-space Fresnel bevel highlight tracing top/left -> right/bottom edges */
+      /* Continuous world-space Fresnel bevel highlight tracing rounded perimeter gently */
       linear-gradient(
         135deg,
-        transparent calc(var(--flare-d, -900px) - 390px),
-        rgba(192, 132, 252, 0.40) calc(var(--flare-d, -900px) - 198px),
-        rgba(56, 189, 248, 0.72) calc(var(--flare-d, -900px) - 72px),
-        rgba(255, 255, 255, 0.92) var(--flare-d, -900px),
-        rgba(52, 211, 153, 0.66) calc(var(--flare-d, -900px) + 78px),
-        rgba(251, 191, 36, 0.34) calc(var(--flare-d, -900px) + 204px),
-        transparent calc(var(--flare-d, -900px) + 396px)
+        transparent calc(var(--flare-d, -900px) - 420px),
+        rgba(192, 132, 252, 0.24) calc(var(--flare-d, -900px) - 210px),
+        rgba(56, 189, 248, 0.40) calc(var(--flare-d, -900px) - 76px),
+        rgba(255, 255, 255, 0.46) var(--flare-d, -900px),
+        rgba(52, 211, 153, 0.36) calc(var(--flare-d, -900px) + 84px),
+        rgba(251, 191, 36, 0.20) calc(var(--flare-d, -900px) + 216px),
+        transparent calc(var(--flare-d, -900px) + 420px)
       ),
       /* Whisper-soft opposite-corner internal rim exit bounce */
       radial-gradient(
-        260px circle at var(--bounce-x, 100%) var(--bounce-y, 100%),
-        rgba(167, 243, 208, calc(var(--bounce-op, 0) * 0.48)) 0%,
-        rgba(56, 189, 248, calc(var(--bounce-op, 0) * 0.20)) 48%,
-        transparent 80%
+        280px circle at var(--bounce-x, 100%) var(--bounce-y, 100%),
+        rgba(167, 243, 208, calc(var(--bounce-op, 0) * 0.28)) 0%,
+        rgba(56, 189, 248, calc(var(--bounce-op, 0) * 0.12)) 50%,
+        transparent 82%
       );
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
