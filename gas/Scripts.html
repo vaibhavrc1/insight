@@ -491,8 +491,114 @@ function observeRevealItems() {
   var UNIFIED_FLARE_RAF = 0;
   var UNIFIED_FLARE_TOKEN = 0;
   var INV_SQRT2 = 0.7071067811865476;
+  var UNIFIED_FLARE_STATE = { active: false, F: -9999, globalOp: 0 };
+
+  // Global selector for non-text 3D glass controls (buttons, logo, icons, ovals, pills, bars, tables, rows)
+  var GLASS_ELEMENT_SELECTOR = [
+    '.btn-emissive', '.btn-subtle', '.btn-danger-glass', '.btn-compact',
+    '.roller-trigger', '.btn-chart-expand', '.btn-fullview-close',
+    '.btn-overlay-close', '.btn-icon-close', '.btn-lock-vault-header',
+    '.month-trigger-btn', '.month-step-btn',
+    '.brand-orb', '.pillar-icon', '.sync-pill',
+    '.nav-well', '.mobile-dock', '.segment-well',
+    '.glow-badge', '.note-pill', '.chart-kpi-pill',
+    '.pillar-bar-well', '.pillar-bar-fill', '.hero-bridge-bar',
+    '.slider-group', '.recessed-input-wrap', '.sim-wheel-row',
+    '.liquid-table-wrap', '.liquid-table-wrap table tbody tr td'
+  ].join(',');
+
+  // Real-time Chart.js plugin: graph lines & donut arcs glint in exact sync with the global light wave!
+  var UNIFIED_CHART_FLARE_PLUGIN = {
+    id: 'unifiedGlassFlare',
+    afterDatasetsDraw: function(chart) {
+      if (!UNIFIED_FLARE_STATE.active || UNIFIED_FLARE_STATE.globalOp <= 0.01) return;
+      var canvas = chart.canvas;
+      if (!canvas || !chart.chartArea) return;
+      var r = canvas.getBoundingClientRect();
+      if (r.width < 20 || r.height < 20) return;
+      var vw = window.innerWidth || 1280, vh = window.innerHeight || 800;
+      if (r.bottom < -20 || r.top > vh + 20) return;
+
+      var dLocal = UNIFIED_FLARE_STATE.F - (r.left + r.top) * INV_SQRT2;
+      var span = (r.width + r.height) * INV_SQRT2;
+      if (dLocal < -320 || dLocal > span + 320) return;
+
+      var ctx = chart.ctx;
+      var halfBand = 210;
+      // Gradient vector aligned to 135deg in canvas coordinates
+      var x0 = (dLocal - halfBand) * INV_SQRT2;
+      var y0 = (dLocal - halfBand) * INV_SQRT2;
+      var x1 = (dLocal + halfBand) * INV_SQRT2;
+      var y1 = (dLocal + halfBand) * INV_SQRT2;
+      var gOp = UNIFIED_FLARE_STATE.globalOp;
+
+      var grad = ctx.createLinearGradient(x0, y0, x1, y1);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.24, 'rgba(192,132,252,' + (0.28 * gOp).toFixed(3) + ')');
+      grad.addColorStop(0.42, 'rgba(56,189,248,' + (0.58 * gOp).toFixed(3) + ')');
+      grad.addColorStop(0.50, 'rgba(255,255,255,' + (0.85 * gOp).toFixed(3) + ')');
+      grad.addColorStop(0.60, 'rgba(52,211,153,' + (0.50 * gOp).toFixed(3) + ')');
+      grad.addColorStop(0.78, 'rgba(251,191,36,' + (0.22 * gOp).toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      var ca = chart.chartArea;
+      ctx.beginPath();
+      ctx.rect(ca.left - 8, ca.top - 8, (ca.right - ca.left) + 16, (ca.bottom - ca.top) + 16);
+      ctx.clip();
+
+      for (var di = 0; di < chart.data.datasets.length; di++) {
+        var meta = chart.getDatasetMeta(di);
+        if (!meta || meta.hidden) continue;
+        if (meta.type === 'line' && meta.dataset && typeof meta.dataset.path === 'function') {
+          var lw = Number(chart.data.datasets[di].borderWidth) || 2.5;
+          ctx.beginPath();
+          meta.dataset.path(ctx);
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = lw + 1.4;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        } else if (meta.type === 'doughnut' || meta.type === 'pie') {
+          for (var ai = 0; ai < meta.data.length; ai++) {
+            var arc = meta.data[ai];
+            if (!arc || typeof arc.getProps !== 'function') continue;
+            var p = arc.getProps(['x', 'y', 'startAngle', 'endAngle', 'innerRadius', 'outerRadius'], true);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.outerRadius, p.startAngle, p.endAngle, false);
+            ctx.arc(p.x, p.y, p.innerRadius, p.endAngle, p.startAngle, true);
+            ctx.closePath();
+            ctx.fillStyle = grad;
+            ctx.globalAlpha = 0.55;
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+      ctx.restore();
+    }
+  };
+  var UNIFIED_CHART_PLUGIN_REGISTERED = false;
+  function ensureUnifiedChartPlugin() {
+    if (UNIFIED_CHART_PLUGIN_REGISTERED || typeof Chart === 'undefined' || !Chart.register) return;
+    try { Chart.register(UNIFIED_CHART_FLARE_PLUGIN); UNIFIED_CHART_PLUGIN_REGISTERED = true; } catch (e) {}
+  }
+  function getVisibleChartInstances(vh) {
+    if (typeof Chart === 'undefined' || !Chart.instances) return [];
+    var vals = Array.isArray(Chart.instances) ? Chart.instances : Object.values(Chart.instances);
+    var out = [];
+    for (var i = 0; i < vals.length; i++) {
+      var ch = vals[i];
+      if (!ch || !ch.canvas || ch.canvas.offsetParent === null) continue;
+      var r = ch.canvas.getBoundingClientRect();
+      if (r.width > 20 && r.height > 20 && r.bottom >= -20 && r.top <= vh + 20) out.push(ch);
+    }
+    return out;
+  }
 
   function ensureSilkPrismLayers() {
+    ensureUnifiedChartPlugin();
     var cards = document.querySelectorAll('.liquid-slab');
     for (var i = 0; i < cards.length; i++) {
       var c = cards[i];
@@ -511,39 +617,31 @@ function observeRevealItems() {
     }
   }
 
-  function calibrateSilkPrismDurations() { return 2600; }
+  function calibrateSilkPrismDurations() { return 2400; }
 
   // Compute the two exact points where line x + y = k intersects a rectangle [0..w] x [0..h],
   // then curve them smoothly inward along the rounded corner arc radius r!
   function cornerBendPoint(x, y, w, h, rad) {
     var r = Math.min(rad, w * 0.5, h * 0.5);
-    // Clamp inside corner quadrant arcs so the specular lens hugs the curved 3D glass corner
     var cx = x < r ? r : (x > w - r ? w - r : x);
     var cy = y < r ? r : (y > h - r ? h - r : y);
     if (cx !== x || cy !== y) {
       var dx = x - cx, dy = y - cy;
       var dist = Math.hypot(dx, dy);
-      if (dist > 0.001) {
-        return { x: cx + (dx / dist) * r, y: cy + (dy / dist) * r };
-      }
+      if (dist > 0.001) return { x: cx + (dx / dist) * r, y: cy + (dy / dist) * r };
     }
     return { x: x, y: y };
   }
 
   function getLineRectBevelHits(k, w, h, rad) {
     var pts = [];
-    // Top edge (y = 0)
     if (k >= 0 && k <= w) pts.push({ x: k, y: 0 });
-    // Left edge (x = 0)
     if (k > 0 && k <= h) pts.push({ x: 0, y: k });
-    // Right edge (x = w)
     var yr = k - w;
     if (yr > 0 && yr <= h) pts.push({ x: w, y: yr });
-    // Bottom edge (y = h)
     var xb = k - h;
     if (xb > 0 && xb < w) pts.push({ x: xb, y: h });
     if (!pts.length) {
-      // Just entering top-left or exiting bottom-right rounded corner
       if (k < 0) return [ { x: rad * 0.29, y: rad * 0.29 }, { x: -200, y: -200 } ];
       return [ { x: w - rad * 0.29, y: h - rad * 0.29 }, { x: -200, y: -200 } ];
     }
@@ -552,14 +650,24 @@ function observeRevealItems() {
     return [p1, p2];
   }
 
+  var LAST_GLASS_NODES = [];
   function stopUnifiedGlassFlare() {
     UNIFIED_FLARE_TOKEN++;
+    UNIFIED_FLARE_STATE.active = false;
+    UNIFIED_FLARE_STATE.globalOp = 0;
     if (UNIFIED_FLARE_RAF) {
       cancelAnimationFrame(UNIFIED_FLARE_RAF);
       UNIFIED_FLARE_RAF = 0;
     }
     document.querySelectorAll('.liquid-slab > .silk-prism-layer, .liquid-slab > .silk-bevel-rim').forEach(function(el) {
       el.style.setProperty('--flare-op', '0');
+    });
+    for (var i = 0; i < LAST_GLASS_NODES.length; i++) {
+      LAST_GLASS_NODES[i].el.style.setProperty('--flare-op', '0');
+    }
+    LAST_GLASS_NODES = [];
+    getVisibleChartInstances(window.innerHeight || 800).forEach(function(ch) {
+      try { ch.draw(); } catch (e) {}
     });
   }
 
@@ -572,12 +680,12 @@ function observeRevealItems() {
     var loop = Boolean(opts && opts.loop);
     var vw = window.innerWidth || 1280;
     var vh = window.innerHeight || 800;
+
     var slabs = [];
     root.querySelectorAll('.liquid-slab').forEach(function(card) {
       if (card.closest('#app-loading-screen')) return;
       var r = card.getBoundingClientRect();
       if (r.width < 24 || r.height < 24) return;
-      // Only animate slabs actually visible inside the current viewport (fixes History speedup!)
       if (r.bottom < -40 || r.top > vh + 40 || r.right < -40 || r.left > vw + 40) return;
       var cs = window.getComputedStyle(card);
       var rad = parseFloat(cs.borderTopLeftRadius) || 22;
@@ -585,19 +693,38 @@ function observeRevealItems() {
         el: card,
         prism: card.querySelector(':scope > .silk-prism-layer'),
         rim: card.querySelector(':scope > .silk-bevel-rim'),
-        left: r.left,
-        top: r.top,
-        w: r.width,
-        h: r.height,
-        rad: rad,
+        w: r.width, h: r.height, rad: rad,
         dMin: (r.left + r.top) * INV_SQRT2,
         dMax: (r.left + r.width + r.top + r.height) * INV_SQRT2
       });
     });
-    if (!slabs.length) return;
 
-    // Fixed viewport-diagonal sweep so EVERY page (Dashboard, Simulator, History, etc.)
-    // sweeps at the exact same duration across the visible screen!
+    // Collect every visible non-text glass UI element (header logo/nav/dock + active view controls + table rows)
+    var glassNodes = [];
+    var seen = new Set();
+    var scopes = [document.querySelector('.top-header'), document.getElementById('mobile-dock'), root];
+    scopes.forEach(function(sc) {
+      if (!sc) return;
+      sc.querySelectorAll(GLASS_ELEMENT_SELECTOR).forEach(function(el) {
+        if (seen.has(el)) return;
+        if (el.closest('#app-loading-screen')) return;
+        var r = el.getBoundingClientRect();
+        if (r.width < 6 || r.height < 4) return;
+        if (r.bottom < -20 || r.top > vh + 20 || r.right < -20 || r.left > vw + 20) return;
+        seen.add(el);
+        glassNodes.push({
+          el: el,
+          dMin: (r.left + r.top) * INV_SQRT2,
+          dMax: (r.left + r.width + r.top + r.height) * INV_SQRT2
+        });
+      });
+    });
+    LAST_GLASS_NODES = glassNodes;
+
+    var charts = getVisibleChartInstances(vh);
+    if (!slabs.length && !glassNodes.length && !charts.length) return;
+
+    // Fixed viewport-diagonal sweep so EVERY page sweeps at the exact same duration!
     var vpDiag = (vw + vh) * INV_SQRT2;
     var startF = -180;
     var endF = vpDiag + 180;
@@ -607,6 +734,10 @@ function observeRevealItems() {
     var t0 = performance.now();
 
     function applyFrame(F, globalOp) {
+      UNIFIED_FLARE_STATE.active = globalOp > 0.005;
+      UNIFIED_FLARE_STATE.F = F;
+      UNIFIED_FLARE_STATE.globalOp = globalOp;
+
       for (var i = 0; i < slabs.length; i++) {
         var s = slabs[i];
         var dLocal = F - s.dMin;
@@ -620,23 +751,44 @@ function observeRevealItems() {
         var midT = span > 0 ? dLocal / span : 0.5;
         var bounceOp = (midT > 0.05 && midT < 0.95) ? Math.sin(midT * Math.PI) * op : 0;
         var hits = getLineRectBevelHits(dLocal / INV_SQRT2, s.w, s.h, s.rad);
-        var vals = [
-          ['--flare-d', dLocal.toFixed(1) + 'px'],
-          ['--flare-op', op.toFixed(3)],
-          ['--bounce-op', bounceOp.toFixed(3)],
-          ['--bounce-x', (s.w - s.rad * 0.25).toFixed(1) + 'px'],
-          ['--bounce-y', (s.h - s.rad * 0.25).toFixed(1) + 'px']
-        ];
+        var bx = (s.w - s.rad * 0.25).toFixed(1) + 'px';
+        var by = (s.h - s.rad * 0.25).toFixed(1) + 'px';
         if (s.prism) {
-          for (var v = 0; v < vals.length; v++) s.prism.style.setProperty(vals[v][0], vals[v][1]);
+          s.prism.style.setProperty('--flare-d', dLocal.toFixed(1) + 'px');
+          s.prism.style.setProperty('--flare-op', op.toFixed(3));
+          s.prism.style.setProperty('--bounce-op', bounceOp.toFixed(3));
+          s.prism.style.setProperty('--bounce-x', bx);
+          s.prism.style.setProperty('--bounce-y', by);
         }
         if (s.rim) {
-          for (var v2 = 0; v2 < vals.length; v2++) s.rim.style.setProperty(vals[v2][0], vals[v2][1]);
+          s.rim.style.setProperty('--flare-d', dLocal.toFixed(1) + 'px');
+          s.rim.style.setProperty('--flare-op', op.toFixed(3));
+          s.rim.style.setProperty('--bounce-op', bounceOp.toFixed(3));
+          s.rim.style.setProperty('--bounce-x', bx);
+          s.rim.style.setProperty('--bounce-y', by);
           s.rim.style.setProperty('--arc1-x', hits[0].x.toFixed(1) + 'px');
           s.rim.style.setProperty('--arc1-y', hits[0].y.toFixed(1) + 'px');
           s.rim.style.setProperty('--arc2-x', hits[1].x.toFixed(1) + 'px');
           s.rim.style.setProperty('--arc2-y', hits[1].y.toFixed(1) + 'px');
         }
+      }
+
+      for (var j = 0; j < glassNodes.length; j++) {
+        var g = glassNodes[j];
+        var dl = F - g.dMin;
+        var sp = g.dMax - g.dMin;
+        var gop = 0;
+        if (dl > -340 && dl < sp + 340) {
+          var en = Math.max(0, Math.min(1, (dl + 340) / 260));
+          var ex = Math.max(0, Math.min(1, (sp + 340 - dl) / 280));
+          gop = Math.min(en, ex) * globalOp;
+        }
+        g.el.style.setProperty('--flare-d', dl.toFixed(1) + 'px');
+        g.el.style.setProperty('--flare-op', gop.toFixed(3));
+      }
+
+      for (var ci = 0; ci < charts.length; ci++) {
+        try { charts[ci].draw(); } catch (e) {}
       }
     }
 
@@ -649,17 +801,16 @@ function observeRevealItems() {
       }
       if (elapsed <= sweepMs) {
         var u = elapsed / sweepMs;
-        // Responsive start, smooth even glide across all tiles, gentle settle
         var smooth = 0.38 * u + 0.62 * (1 - (1 - u) * (1 - u));
-        var F = startF + smooth * totalDist;
         var gOp = u < 0.08 ? (u / 0.08) : (u > 0.86 ? ((1 - u) / 0.14) : 1);
-        applyFrame(F, gOp * 0.92);
+        applyFrame(startF + smooth * totalDist, gOp * 0.92);
         UNIFIED_FLARE_RAF = requestAnimationFrame(step);
       } else if (loop) {
         applyFrame(startF - 300, 0);
         UNIFIED_FLARE_RAF = requestAnimationFrame(step);
       } else {
         applyFrame(endF + 300, 0);
+        UNIFIED_FLARE_STATE.active = false;
         UNIFIED_FLARE_RAF = 0;
       }
     }

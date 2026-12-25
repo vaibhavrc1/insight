@@ -1183,6 +1183,95 @@
     animation: none !important;
   }
 
+  /* =========================================================================
+     4. UNIVERSAL 3D GLASS REACTION — Buttons, Logo, Icons, Pills, Ovals,
+        Wells, Bars, Sliders, Tables & Table Rows (Text stays untouched!)
+     ========================================================================= */
+  .btn-emissive, .btn-subtle, .btn-danger-glass, .btn-compact,
+  .roller-trigger, .btn-lock-vault-header, .month-trigger-btn, .month-step-btn,
+  .brand-orb, .pillar-icon, .sync-pill,
+  .glow-badge, .note-pill, .chart-kpi-pill,
+  .pillar-bar-well, .pillar-bar-fill, .hero-bridge-bar,
+  .slider-group, .recessed-input-wrap, .sim-wheel-row,
+  .liquid-table-wrap {
+    position: relative;
+  }
+  /* Subtle baseline 3D glass rim sheen on buttons, logo, pills, bars & tables */
+  .btn-emissive::after, .btn-subtle::after, .btn-danger-glass::after, .btn-compact::after,
+  .roller-trigger::after, .btn-chart-expand::after, .btn-fullview-close::after,
+  .btn-overlay-close::after, .btn-icon-close::after, .btn-lock-vault-header::after,
+  .month-trigger-btn::after, .month-step-btn::after,
+  .brand-orb::after, .pillar-icon::after, .sync-pill::after,
+  .nav-well::after, .mobile-dock::after, .segment-well::after,
+  .glow-badge::after, .note-pill::after, .chart-kpi-pill::after,
+  .pillar-bar-well::after, .pillar-bar-fill::after, .hero-bridge-bar::after,
+  .slider-group::after, .recessed-input-wrap::after, .sim-wheel-row::after,
+  .liquid-table-wrap::after,
+  .liquid-table-wrap table tbody tr td::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none !important;
+    z-index: 5;
+    opacity: var(--flare-op, 0);
+    will-change: opacity;
+    /* Seamless curved 3D sheen matching the exact world-space light wave */
+    background-image: linear-gradient(
+      135deg,
+      transparent calc(var(--flare-d, -900px) - 340px),
+      rgba(192, 132, 252, 0.08) calc(var(--flare-d, -900px) - 180px),
+      rgba(56, 189, 248, 0.16) calc(var(--flare-d, -900px) - 70px),
+      rgba(255, 255, 255, 0.24) var(--flare-d, -900px),
+      rgba(52, 211, 153, 0.14) calc(var(--flare-d, -900px) + 76px),
+      rgba(251, 191, 36, 0.07) calc(var(--flare-d, -900px) + 185px),
+      transparent calc(var(--flare-d, -900px) + 350px)
+    );
+    box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, calc(var(--flare-op, 0) * 0.42)),
+                inset 0 0 12px rgba(56, 189, 248, calc(var(--flare-op, 0) * 0.18));
+  }
+  /* Keep nav-well, dock, segment-well & logo rim slightly crisper so curved 3D oval bevel reads vividly */
+  .brand-orb::after, .pillar-icon::after, .nav-well::after, .mobile-dock::after, .segment-well::after,
+  .glow-badge::after, .sync-pill::after, .btn-emissive::after, .btn-subtle::after,
+  .btn-compact::after, .roller-trigger::after, .btn-chart-expand::after {
+    box-shadow: inset 0 1.2px 1px rgba(255, 255, 255, calc(var(--flare-op, 0) * 0.62)),
+                inset 0 -1px 1px rgba(52, 211, 153, calc(var(--flare-op, 0) * 0.28)),
+                inset 0 0 14px rgba(56, 189, 248, calc(var(--flare-op, 0) * 0.24));
+  }
+  /* Table rows: continuous glass ribbon (no harsh cell seam shadows inside rows) */
+  .liquid-table-wrap table tbody tr td::after {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(var(--flare-op, 0) * 0.30)),
+                inset 0 -1px 0 rgba(56, 189, 248, calc(var(--flare-op, 0) * 0.20));
+    background-image: linear-gradient(
+      135deg,
+      transparent calc(var(--flare-d, -900px) - 340px),
+      rgba(192, 132, 252, 0.06) calc(var(--flare-d, -900px) - 180px),
+      rgba(56, 189, 248, 0.12) calc(var(--flare-d, -900px) - 70px),
+      rgba(255, 255, 255, 0.17) var(--flare-d, -900px),
+      rgba(52, 211, 153, 0.10) calc(var(--flare-d, -900px) + 76px),
+      transparent calc(var(--flare-d, -900px) + 280px)
+    );
+  }
+  /* Slightly softer sheen over table container wrapper so rows stay distinct */
+  .liquid-table-wrap::after {
+    box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, calc(var(--flare-op, 0) * 0.26));
+    background-image: linear-gradient(
+      135deg,
+      transparent calc(var(--flare-d, -900px) - 380px),
+      rgba(56, 189, 248, 0.05) calc(var(--flare-d, -900px) - 110px),
+      rgba(255, 255, 255, 0.08) var(--flare-d, -900px),
+      rgba(52, 211, 153, 0.05) calc(var(--flare-d, -900px) + 120px),
+      transparent calc(var(--flare-d, -900px) + 390px)
+    );
+  }
+  /* Subtle 3D glass depth baseline (always visible slightly even at rest on ovals, buttons & logo) */
+  .glow-badge, .note-pill, .chart-kpi-pill, .pillar-icon, .sync-pill,
+  .roller-trigger, .btn-compact, .pillar-bar-well, .hero-bridge-bar {
+    box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.20),
+                inset 0 -1px 1px rgba(0, 0, 0, 0.45),
+                0 2px 8px rgba(0, 0, 0, 0.35);
+  }
+
   /* Save Settle Emerald Rim Confirmation */
   body[data-hologram-fade="true"] .liquid-slab::before,
   .liquid-slab.is-settling::before {
@@ -2001,49 +2090,10 @@
     border-color: rgba(56, 189, 248, 0.45) !important;
   }
 
-  /* Tab Landing Hologram on Table Rows */
-  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr td,
-  .liquid-table-row.tab-hologram-landing td {
-    animation: tabRowHologramShimmer 2.4s cubic-bezier(0.25, 1, 0.5, 1) both !important;
-  }
-  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(1) td { animation-delay: 80ms !important; }
-  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(2) td { animation-delay: 160ms !important; }
-  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(3) td { animation-delay: 240ms !important; }
-  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(4) td { animation-delay: 320ms !important; }
-  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(n+5) td { animation-delay: 400ms !important; }
-
-  @keyframes tabRowHologramShimmer {
-    0% {
-      border-color: rgba(255, 255, 255, 0.04);
-    }
-    20% {
-      border-color: rgba(56, 189, 248, 0.85);
-      box-shadow: inset 0 0 14px rgba(56, 189, 248, 0.35), 0 0 10px rgba(56, 189, 248, 0.25);
-    }
-    45% {
-      border-color: rgba(52, 211, 153, 0.75);
-      box-shadow: inset 0 0 12px rgba(52, 211, 153, 0.25), 0 0 8px rgba(52, 211, 153, 0.2);
-    }
-    70% {
-      border-color: rgba(192, 132, 252, 0.6);
-      box-shadow: inset 0 0 8px rgba(192, 132, 252, 0.15);
-    }
-    100% {
-      border-color: rgba(255, 255, 255, 0.04);
-      box-shadow: none;
-    }
-  }
-
-  /* PTR Sync on Table Rows */
-  body[data-ptr-state="syncing"] .liquid-table-wrap table tbody tr td {
-    border-color: rgba(56, 189, 248, 0.6) !important;
-    box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.2) !important;
-    animation: ptrTableRowPulse 1.1s ease-in-out infinite alternate !important;
-  }
-  @keyframes ptrTableRowPulse {
-    0% { border-color: rgba(52, 211, 153, 0.5); }
-    50% { border-color: rgba(56, 189, 248, 0.8); }
-    100% { border-color: rgba(168, 85, 247, 0.6); }
+  /* Unified 3D Glass Table Rows (legacy tabRowHologramShimmer & ptrTableRowPulse removed) */
+  .liquid-table-wrap table tbody tr td,
+  .liquid-table-row td {
+    position: relative;
   }
 
   body[data-ptr-state="settling"] .liquid-table-wrap table tbody tr td {
