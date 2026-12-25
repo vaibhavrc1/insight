@@ -6254,12 +6254,17 @@ function observeRevealItems() {
       var isOpen = l.id === SELECTED_LOAN_ID && LOANS_DRAWER_OPEN;
       if (l.type === 'credit_card') {
         var acctLbl = l.fundedFrom === 'sbi_sav' ? 'SBI Savings' : 'HDFC Savings';
+        var ccSum = getCcBillsSummary();
+        var bigHtml = l.balance > 0
+          ? formatIndian(l.balance, false)
+          : (ccSum.latest ? ('<span style="font-size:11px;font-weight:700;color:var(--text-muted);display:block;margin-bottom:2px;font-family:inherit;letter-spacing:0.3px;">LAST BILL · ' + escapeHtml(formatMonthLabel(ccSum.latest.ym + '-01')) + '</span>' + formatIndian(ccSum.latest.amount, false)) : '₹ 0 Due');
+        var statusTxt = ccSum.latest ? (ccSum.latest.paid ? 'Paid · Logged' : ('Deducted ' + (ccSum.latest.fundedFrom === 'sbi_sav' ? 'SBI' : 'HDFC'))) : 'Auto-tracked from Log Savings';
         return '<div class="liquid-slab loan-tile' + (isOpen ? ' selected' : '') + '" style="cursor:default;">' +
           '<div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span style="font-size:10.5px;font-weight:800;text-transform:uppercase;color:var(--cyan-core);letter-spacing:0.6px;">Credit Card · ' + (l.isLtf ? 'LTF' : 'Active') + '</span><span class="glow-badge positive" style="font-size:10.5px;padding:3px 9px;">0% Paid Full</span></div>' +
           '<div style="font-size:15px;font-weight:800;color:#FFF;margin-top:8px;">' + escapeHtml(l.name) + '</div>' +
-          '<div class="mono-num" style="font-size:24px;font-weight:800;margin:6px 0 8px;">' + (l.balance > 0 ? formatIndian(l.balance, false) : '₹ 0 Due') + '</div>' +
+          '<div class="mono-num" style="font-size:24px;font-weight:800;margin:6px 0 8px;">' + bigHtml + '</div>' +
           '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px;"><span>' + escapeHtml(l.startLabel || 'From Dec 2026') + '</span><span>Paid from ' + acctLbl + '</span></div></div>' +
-          '<div class="loan-tile-footer"><span>Auto-tracked from Log Savings</span><div style="display:flex;gap:8px;align-items:center;"><button type="button" class="btn-compact" onclick="openEditLoanModal(\'' + l.id + '\',event)">Edit</button><button type="button" class="btn-compact cyan" onclick="selectLoanTile(\'' + l.id + '\')">' + (isOpen ? 'Details ▴' : 'Details ▾') + '</button></div></div></div>';
+          '<div class="loan-tile-footer"><span>' + escapeHtml(statusTxt) + '</span><div style="display:flex;gap:8px;align-items:center;"><button type="button" class="btn-compact" onclick="openEditLoanModal(\'' + l.id + '\',event)">Edit</button><button type="button" class="btn-compact cyan" onclick="selectLoanTile(\'' + l.id + '\')">' + (isOpen ? 'Details ▴' : 'Details ▾') + '</button></div></div></div>';
       }
       var paid = l.originalAmount > 0 ? Math.max(0, Math.min(100, ((l.originalAmount - l.balance) / l.originalAmount) * 100)) : 100;
       var tenureNote = l.totalMonths ? ((l.monthsCompleted || 0) + '/' + l.totalMonths + ' mo done') : (paid.toFixed(0) + '% paid');
@@ -6291,12 +6296,22 @@ function observeRevealItems() {
     if (loan.type === 'credit_card') {
       simWrap.style.display = 'none'; cardWrap.style.display = 'block';
       var acctLbl = loan.fundedFrom === 'sbi_sav' ? 'SBI Savings' : 'HDFC Savings';
+      var ccSum = getCcBillsSummary();
+      var rowsHtml = ccSum.list.length
+        ? '<div class="liquid-table-wrap" style="margin-top:14px;"><table class="liquid-table"><thead><tr><th>Month</th><th style="text-align:right;">Bill Logged</th><th style="text-align:right;">Status</th></tr></thead><tbody>' +
+          ccSum.list.map(function(b) {
+            var stLbl = b.paid ? '<span class="glow-badge positive" style="font-size:10px;padding:2px 8px;">Paid</span>' : '<span class="glow-badge neutral" style="font-size:10px;padding:2px 8px;">−' + (b.fundedFrom === 'sbi_sav' ? 'SBI' : 'HDFC') + '</span>';
+            return '<tr><td>' + escapeHtml(formatMonthLabel(b.ym + '-01')) + '</td><td class="mono-num" style="text-align:right;font-weight:700;">' + formatIndian(b.amount, false) + '</td><td style="text-align:right;">' + stLbl + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+        : '<div style="margin-top:14px;font-size:12px;color:var(--text-muted);">No monthly bills logged yet. Enter a bill amount in Log Savings and save to track it here.</div>';
       cardWrap.innerHTML =
         '<div class="chart-header"><div class="chart-title-group"><h3>' + escapeHtml(loan.name) + '</h3><p>Tracking begins Dec 2026 via Log Savings (always paid in full)</p></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' + (loan.isLtf ? '<span class="glow-badge positive">LTF</span>' : '') + '<span class="glow-badge neutral">Paid in Full · 0% APR</span></div></div>' +
-        '<div class="card-info-grid-clean"><div class="prepay-impact-box"><div class="k">Current Unpaid Bill</div><div class="v">' + formatIndian(loan.balance, false) + '</div></div>' +
-        '<div class="prepay-impact-box"><div class="k">Tracking Since</div><div class="v" style="color:var(--cyan-core);">' + escapeHtml(loan.startLabel || 'Dec 2026') + '</div></div></div>' +
-        '<div class="chart-kpi-strip" style="margin:14px 0 0;"><span class="chart-kpi-pill">Deducted from <b>' + acctLbl + '</b> when unpaid</span><span class="chart-kpi-pill">Revolving APR <b style="color:var(--rose-bright)">~' + (loan.revolvingApr || 43.2) + '%</b> (avoid carrying balance)</span></div>';
+        '<div class="card-info-grid-clean" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));"><div class="prepay-impact-box"><div class="k">Last Logged Bill</div><div class="v">' + (ccSum.latest ? formatIndian(ccSum.latest.amount, false) : '₹ 0') + '</div></div>' +
+        '<div class="prepay-impact-box"><div class="k">Total Logged (' + ccSum.list.length + ' mo)</div><div class="v" style="color:var(--cyan-core);">' + formatIndian(ccSum.total, false) + '</div></div>' +
+        '<div class="prepay-impact-box"><div class="k">Monthly Average</div><div class="v" style="color:var(--emerald-bright);">' + formatIndian(ccSum.avg, false) + '</div></div></div>' +
+        '<div class="chart-kpi-strip" style="margin:14px 0 0;"><span class="chart-kpi-pill">Deducted from <b>' + acctLbl + '</b> when unpaid</span><span class="chart-kpi-pill">Revolving APR <b style="color:var(--rose-bright)">~' + (loan.revolvingApr || 43.2) + '%</b> (avoid carrying balance)</span></div>' +
+        rowsHtml;
       return;
     }
     simWrap.style.display = 'grid'; cardWrap.style.display = 'none';
@@ -6673,18 +6688,52 @@ function observeRevealItems() {
   }
 
   /* === LOG SAVINGS LOANS & CARD ROWS === */
+  function getCcBillsSummary() {
+    var map = (APP_STATE && APP_STATE.ccBills && typeof APP_STATE.ccBills === 'object') ? APP_STATE.ccBills : {};
+    var list = Object.keys(map).filter(function(ym) { return map[ym] && Number(map[ym].amount) > 0; }).sort().reverse().map(function(ym) {
+      return { ym: ym, amount: Math.round(Number(map[ym].amount) || 0), paid: map[ym].paid !== false, fundedFrom: map[ym].fundedFrom || 'hdfc_sav', cardName: map[ym].cardName || 'Credit Card' };
+    });
+    var total = list.reduce(function(a, b) { return a + b.amount; }, 0);
+    return { list: list, latest: list[0] || null, total: total, avg: list.length ? Math.round(total / list.length) : 0 };
+  }
+  function updateCcBillHint() {
+    var hint = document.getElementById('cc-bill-hint');
+    var chk = document.getElementById('chk-cc-paid');
+    var inp = document.getElementById('in-cc-bill');
+    if (!hint || !chk || !inp) return;
+    var cc = LOANS.find(function(l) { return l.type === 'credit_card'; });
+    var acct = (cc && cc.fundedFrom === 'sbi_sav') ? 'SBI' : 'HDFC';
+    var ltf = (cc && cc.isLtf) ? 'LTF · ' : '';
+    var amt = Math.round(+(inp.value) || 0);
+    var alreadyDed = inp.getAttribute('data-already-deducted') === '1';
+    if (amt > 0 && !chk.checked) {
+      hint.textContent = ltf + 'Deducts ' + formatIndian(amt, false) + ' from ' + acct;
+      hint.style.color = 'var(--amber-bright)';
+    } else if (amt > 0 && chk.checked) {
+      hint.textContent = ltf + (alreadyDed ? ('Already deducted from ' + acct) : ('Paid · Logs ' + formatIndian(amt, false) + ' (no deduction)'));
+      hint.style.color = 'var(--emerald-bright)';
+    } else {
+      hint.textContent = ltf + 'Paid from ' + acct;
+      hint.style.color = 'var(--cyan-core)';
+    }
+  }
   function renderEntryLoansList() {
     var el = document.getElementById('entry-loans-list'); if (!el) return;
+    var selYm = document.getElementById('form-month') ? document.getElementById('form-month').value : '';
+    var savedCc = (APP_STATE && APP_STATE.ccBills && selYm) ? APP_STATE.ccBills[selYm] : null;
+    var initCcVal = (savedCc && Number(savedCc.amount) > 0) ? Math.round(Number(savedCc.amount)) : 0;
+    var wasDed = (savedCc && savedCc.paid === false && initCcVal > 0) ? '1' : '0';
     el.innerHTML = LOANS.map(function(l) {
       if (l.type === 'credit_card') {
         var acct = l.fundedFrom === 'sbi_sav' ? 'SBI' : 'HDFC';
-        return '<div class="entry-liability-row"><label class="entry-liability-check"><input type="checkbox" id="chk-cc-paid" checked onchange="recalcFormLive(true)"><span class="entry-liability-text"><span class="entry-liability-name">' + escapeHtml(l.name) + '</span><span class="entry-liability-meta" style="color:var(--cyan-core);">' + (l.isLtf ? 'LTF · ' : '') + 'Paid from ' + acct + '</span></span></label><div class="entry-liability-actions"><input type="number" id="in-cc-bill" class="v2-inline-input" value="0" min="0" step="500" placeholder="Bill ₹" oninput="recalcFormLive(true)"></div></div>';
+        return '<div class="entry-liability-row"><label class="entry-liability-check"><input type="checkbox" id="chk-cc-paid" checked onchange="recalcFormLive(true)"><span class="entry-liability-text"><span class="entry-liability-name">' + escapeHtml(l.name) + '</span><span class="entry-liability-meta" id="cc-bill-hint" style="color:var(--cyan-core);">' + (l.isLtf ? 'LTF · ' : '') + 'Paid from ' + acct + '</span></span></label><div class="entry-liability-actions"><input type="number" id="in-cc-bill" class="v2-inline-input" data-already-deducted="' + wasDed + '" value="' + initCcVal + '" min="0" step="500" placeholder="Bill ₹" oninput="recalcFormLive(true)"></div></div>';
       }
       if (l.balance <= 0) {
         return '<div class="entry-liability-row" style="border-color:rgba(52,211,153,0.22);"><span style="font-size:12.5px;font-weight:700;color:#FFF;">' + escapeHtml(l.name) + '</span><span class="glow-badge positive" style="font-size:10.5px;padding:3px 9px;">Closed (₹0)</span></div>';
       }
       return '<div class="entry-liability-row"><label class="entry-liability-check"><input type="checkbox" class="chk-loan-paid" data-loan-id="' + l.id + '" checked onchange="recalcFormLive(true)"><span class="entry-liability-text"><span class="entry-liability-name">' + escapeHtml(l.name) + '</span><span class="entry-liability-meta mono-num">EMI ' + formatIndian(l.emi, false) + ' · SBI</span></span></label><div class="entry-liability-actions"><button type="button" class="btn-compact cyan" onclick="openPartPayModal(\'' + l.id + '\')">Part Pay</button><button type="button" class="btn-compact rose" onclick="openPrecloseModal(\'' + l.id + '\',event)">Preclose</button></div></div>';
     }).join('');
+    updateCcBillHint();
   }
   function getPendingDeductions() {
     var pendingEmi = 0, pendingCc = 0;
@@ -6694,13 +6743,20 @@ function observeRevealItems() {
         if (ln && ln.balance > 0) pendingEmi += (Number(ln.emi) || 0);
       }
     });
+    var ccCard = LOANS.find(function(l) { return l.type === 'credit_card'; });
+    var ccFundedFrom = (ccCard && ccCard.fundedFrom === 'sbi_sav') ? 'sbi_sav' : 'hdfc_sav';
+    var ccCardName = ccCard ? ccCard.name : 'Credit Card';
     var ccChk = document.getElementById('chk-cc-paid');
-    var ccBill = +(document.getElementById('in-cc-bill') ? document.getElementById('in-cc-bill').value : 0) || 0;
+    var ccInp = document.getElementById('in-cc-bill');
+    var ccBill = ccInp ? Math.max(0, Math.round(+(ccInp.value) || 0)) : 0;
+    var ccPaid = ccChk ? Boolean(ccChk.checked) : true;
+    var ccAlreadyDeducted = ccInp ? (ccInp.getAttribute('data-already-deducted') === '1') : false;
     if (ccChk && !ccChk.checked && ccBill > 0) pendingCc = ccBill;
-    return { pendingEmi: pendingEmi, pendingCc: pendingCc };
+    return { pendingEmi: pendingEmi, pendingCc: pendingCc, ccFundedFrom: ccFundedFrom, ccBill: ccBill, ccPaid: ccPaid, ccCardName: ccCardName, ccAlreadyDeducted: ccAlreadyDeducted };
   }
   function recalcFormLive(isUserInput) {
     if (isUserInput) FORM_DIRTY = true;
+    updateCcBillHint();
     if (!APP_STATE || !APP_STATE.latest) return;
     var f = getFormValues(), prev = getPriorRecordForMonth(f.month) || APP_STATE.latest;
     ['hdfcSav','hdfcDep','sbiSav','sbiDep','sbiPpf','epf','mf','gold','silver'].forEach(function(id, idx) {
@@ -6722,8 +6778,17 @@ function observeRevealItems() {
   }
   function submitMonthlyForm() {
     var f = getFormValues(), pend = getPendingDeductions();
-    f.hdfc_sav = Math.max(0, Number((f.hdfc_sav - pend.pendingCc).toFixed(2)));
+    if (pend.pendingCc > 0) {
+      f[pend.ccFundedFrom] = Math.max(0, Number((f[pend.ccFundedFrom] - pend.pendingCc).toFixed(2)));
+    }
     f.sbi_sav = Math.max(0, Number((f.sbi_sav - pend.pendingEmi).toFixed(2)));
+    // Always pass Credit Card bill metadata so BOTH "already paid" and "deducted" bills are logged!
+    f.cc_bill_provided = Boolean(document.getElementById('in-cc-bill'));
+    f.cc_bill = pend.ccBill;
+    f.cc_paid = pend.ccPaid;
+    f.cc_funded_from = pend.ccFundedFrom;
+    f.cc_card_name = pend.ccCardName;
+    f.cc_already_deducted = pend.ccAlreadyDeducted && pend.ccPaid;
     var prior = getPriorRecordForMonth(f.month);
     if (prior) {
       var newTotal = f.hdfc_sav + f.hdfc_dep + f.sbi_sav + f.sbi_dep + f.sbi_ppf + f.epf + f.mf + f.gold + f.silver;
@@ -6741,9 +6806,9 @@ function observeRevealItems() {
           stopLoadingHologram();
           if (handleAuthError(updatedData)) return;
           FORM_DIRTY = false;
-          if (document.getElementById('in-cc-bill')) document.getElementById('in-cc-bill').value = 0;
-          if (document.getElementById('chk-cc-paid')) document.getElementById('chk-cc-paid').checked = true;
-          showToast('Saved ' + f.month.substring(0, 7) + (pend.pendingEmi ? ' (−EMI SBI)' : '') + (pend.pendingCc ? ' (−CC HDFC)' : ''));
+          var acctShort = pend.ccFundedFrom === 'sbi_sav' ? 'SBI' : 'HDFC';
+          var ccNote = pend.ccBill > 0 ? (' · CC ' + formatIndian(pend.ccBill, false) + (pend.ccPaid ? ' (paid)' : (' (−' + acctShort + ')'))) : '';
+          showToast('Saved ' + f.month.substring(0, 7) + (pend.pendingEmi ? ' (−EMI SBI)' : '') + ccNote);
           loadStateData(updatedData);
           switchView('dashboard');
         })
@@ -6775,12 +6840,18 @@ function observeRevealItems() {
       ['Bank & Deposits','FD & Sav',m.total_bank,'#FBBF24'],
       ['Loans','Debt',-debt,'var(--rose-bright)']
     ].map(function(it) { return '<div class="month-detail-pillar-card"><div class="pillar-title-row"><span>' + it[0] + '</span><span style="font-size:10px;opacity:0.8;">' + it[1] + '</span></div><div class="pillar-val" style="color:' + it[3] + ';">' + formatIndian(it[2], false) + '</div></div>'; }).join('');
-    document.getElementById('month-detail-items').innerHTML = [
+    var ccMonth = (APP_STATE && APP_STATE.ccBills) ? APP_STATE.ccBills[m.monthIso.substring(0, 7)] : null;
+    var itemsArr = [
       ['Mutual Funds',m.mf,'#38BDF8'],['Gold Bullion',m.gold,'#FACC15'],['Silver Bullion',m.silver,'#94A3B8'],
       ['HDFC Fixed Deposit',m.hdfc_dep,'#F59E0B'],['SBI Fixed Deposit',m.sbi_dep,'#FBBF24'],['EPF Balance',m.epf,'#A855F7'],
       ['SBI PPF',m.sbi_ppf,'#C084FC'],['HDFC Savings',m.hdfc_sav,'#34D399'],['SBI Savings',m.sbi_sav,'#10B981'],
       ['Active Loans',-debt,'#FB7185']
-    ].map(function(it) { return '<div class="month-detail-item-row"><span class="item-left"><span style="width:7px;height:7px;border-radius:50%;background:' + it[2] + ';box-shadow:0 0 6px ' + it[2] + ';flex-shrink:0;"></span><span>' + it[0] + '</span></span><span class="item-val">' + formatIndian(it[1], false) + '</span></div>'; }).join('');
+    ];
+    if (ccMonth && Number(ccMonth.amount) > 0) {
+      var ccTag = ccMonth.paid !== false ? 'Paid' : ('−' + (ccMonth.fundedFrom === 'sbi_sav' ? 'SBI' : 'HDFC'));
+      itemsArr.push(['CC Bill Logged (' + ccTag + ')', Math.round(Number(ccMonth.amount)), '#38BDF8']);
+    }
+    document.getElementById('month-detail-items').innerHTML = itemsArr.map(function(it) { return '<div class="month-detail-item-row"><span class="item-left"><span style="width:7px;height:7px;border-radius:50%;background:' + it[2] + ';box-shadow:0 0 6px ' + it[2] + ';flex-shrink:0;"></span><span>' + escapeHtml(it[0]) + '</span></span><span class="item-val">' + formatIndian(it[1], false) + '</span></div>'; }).join('');
     var nb = document.getElementById('month-detail-note-box');
     if (m.notes && m.notes.trim()) { document.getElementById('month-detail-note-text').innerText = m.notes.trim(); nb.style.display = 'block'; } else nb.style.display = 'none';
     document.getElementById('month-detail-backdrop').classList.add('open');

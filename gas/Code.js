@@ -356,6 +356,13 @@ function validateRecordPayload_(p) {
     }
     clean[k] = Number(n.toFixed(2));
   }
+  clean.cc_bill_provided = Boolean(p.cc_bill_provided);
+  var rawCc = Number(p.cc_bill);
+  clean.cc_bill = (isFinite(rawCc) && rawCc >= 0) ? Math.round(rawCc) : 0;
+  clean.cc_paid = p.cc_paid !== false;
+  clean.cc_funded_from = p.cc_funded_from === "sbi_sav" ? "sbi_sav" : "hdfc_sav";
+  clean.cc_card_name = sanitizeSheetText_(p.cc_card_name || "Credit Card", 100);
+  clean.cc_already_deducted = Boolean(p.cc_already_deducted);
   return clean;
 }
 
@@ -441,6 +448,33 @@ function getLoans_() {
     }
   } catch (e) {}
   return JSON.parse(JSON.stringify(DEFAULT_LOANS_SEED));
+}
+
+function getCcBills_() {
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty("USER_CC_BILLS_V1");
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        var clean = {};
+        for (var ym in parsed) {
+          if (parsed.hasOwnProperty(ym) && /^\d{4}-(0[1-9]|1[0-2])$/.test(ym) && parsed[ym]) {
+            var amt = Number(parsed[ym].amount);
+            if (isFinite(amt) && amt > 0) {
+              clean[ym] = {
+                amount: Math.round(amt),
+                paid: parsed[ym].paid !== false,
+                fundedFrom: parsed[ym].fundedFrom === "sbi_sav" ? "sbi_sav" : "hdfc_sav",
+                cardName: String(parsed[ym].cardName || "Credit Card").substring(0, 100)
+              };
+            }
+          }
+        }
+        return clean;
+      }
+    }
+  } catch (e) {}
+  return {};
 }
 
 function getLoanHistory_() {
@@ -957,6 +991,7 @@ function buildPortfolioData_() {
     loans: loans,
     loanHistory: loanHistory,
     loanSummary: loanSummary,
+    ccBills: getCcBills_(),
     summary: {
       netWorth: nw,
       trueNet: Number((nw - loanSummary.debt).toFixed(2)),
@@ -1059,6 +1094,29 @@ function saveRecord(p, token) {
       ensureBenchmarkForMonth(ss, clean.month.substring(0, 7), false);
     } catch (benchErr) {
       Logger.log("Notice: Market benchmark sync: " + benchErr);
+    }
+
+    // Persist monthly Credit Card bill log (both "already paid" and "deducted from savings")
+    if (clean.cc_bill_provided) {
+      try {
+        var ccYm = clean.month.substring(0, 7);
+        var ccBills = getCcBills_();
+        if (clean.cc_bill > 0) {
+          var prevCc = ccBills[ccYm];
+          var paidFlag = clean.cc_already_deducted && prevCc ? prevCc.paid : clean.cc_paid;
+          ccBills[ccYm] = {
+            amount: clean.cc_bill,
+            paid: paidFlag,
+            fundedFrom: clean.cc_funded_from,
+            cardName: clean.cc_card_name
+          };
+        } else {
+          delete ccBills[ccYm];
+        }
+        PropertiesService.getScriptProperties().setProperty("USER_CC_BILLS_V1", JSON.stringify(ccBills));
+      } catch (ccErr) {
+        Logger.log("Notice: CC bill log save: " + ccErr);
+      }
     }
 
     // Track closing debt snapshot for newly logged months (>= 2026-12) without overwriting historical statement months
