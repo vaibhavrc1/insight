@@ -510,7 +510,7 @@ function observeRevealItems() {
       var rect = cards[i].getBoundingClientRect();
       if (!rect.width && !rect.height) continue;
       var span = rect.width + rect.height;
-      var durSec = Math.max(3.2, Math.min(7.2, 2.0 + (span / 480)));
+      var durSec = Math.max(2.6, Math.min(5.2, 1.8 + (span / 620)));
       cards[i].style.setProperty('--prism-dur', durSec.toFixed(2) + 's');
       if (durSec * 1000 > maxMs) maxMs = Math.ceil(durSec * 1000);
     }

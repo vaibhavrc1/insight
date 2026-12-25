@@ -1092,10 +1092,10 @@
     transition: none !important;
   }
 
-  /* 1. Slide / Tab Switching Entrance (135deg Perpendicular Edge-to-Edge Sweep - Constant Velocity per Tile Size) */
+  /* 1. Slide / Tab Switching Entrance (135deg Perpendicular Edge-to-Edge Sweep - Responsive Start & Normalized Speed) */
   .view-section.tab-hologram-landing .liquid-slab .silk-prism-layer::after {
     opacity: 0.70;
-    animation: silkPrismPass var(--prism-dur, 4.2s) cubic-bezier(0.32, 0.08, 0.28, 1) 1 forwards;
+    animation: silkPrismPass var(--prism-dur, 3.6s) cubic-bezier(0.18, 0.62, 0.32, 1) 1 forwards;
   }
 
   /* Stagger delays matching incoming cards for natural cascade */
@@ -1116,11 +1116,11 @@
   .view-section.tab-hologram-landing #history-records-list > .liquid-slab:nth-child(n+4) .silk-prism-layer::after { animation-delay: 420ms !important; }
 
   @keyframes silkPrismPass {
-    0%   { transform: translate3d(-40%, -40%, 0); opacity: 0; }
-    15%  { opacity: 0.70; }
-    60%  { opacity: 0.66; }
-    85%  { opacity: 0.35; }
-    100% { transform: translate3d(40%, 40%, 0); opacity: 0; }
+    0%   { transform: translate3d(-32%, -32%, 0); opacity: 0; }
+    8%   { opacity: 0.70; }
+    65%  { opacity: 0.64; }
+    90%  { opacity: 0.25; }
+    100% { transform: translate3d(32%, 32%, 0); opacity: 0; }
   }
 
   /* 2. In-Flight Save State (Harmonic Breathing Loop with 1.2s Calm Pause & Invisible Reset - 2x Slower & 30% Softer) */
