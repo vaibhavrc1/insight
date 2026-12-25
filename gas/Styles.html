@@ -121,13 +121,11 @@
     overflow-y: auto;
     user-select: none;
     -webkit-user-select: none;
-    transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), filter 0.45s ease;
+    transition: opacity 0.24s ease;
   }
 
   .pin-vault-overlay.unlocking {
     opacity: 0 !important;
-    transform: scale(1.05) !important;
-    filter: blur(14px) !important;
     pointer-events: none !important;
   }
 
@@ -1529,8 +1527,12 @@
   /* Charts Layout */
   .bento-two-col {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
+  }
+  .bento-two-col > * {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .chart-header {
@@ -1682,8 +1684,12 @@
      ========================================================================== */
   .sim-grid {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
+  }
+  .sim-grid > * {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .slider-group {
@@ -2395,13 +2401,13 @@
     position: fixed;
     inset: 0;
     z-index: 9999;
-    background: radial-gradient(circle at 50% 38%, rgba(13, 22, 42, 0.96) 0%, rgba(3, 5, 9, 0.98) 100%);
-    backdrop-filter: blur(28px);
-    -webkit-backdrop-filter: blur(28px);
+    background: radial-gradient(circle at 50% 38%, rgb(13, 22, 42) 0%, rgb(3, 5, 9) 100%);
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.45s ease;
+    transform: translateZ(0);
+    will-change: opacity;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
   }
 
   .liquid-loading-screen.fade-out {
@@ -2506,15 +2512,17 @@
     position: absolute;
     top: 0;
     bottom: 0;
+    left: 0;
     width: 45%;
     border-radius: 999px;
     background: linear-gradient(90deg, transparent, var(--cyan-core), var(--emerald-bright), transparent);
+    will-change: transform;
     animation: shimmerSlide 1.5s infinite ease-in-out;
   }
 
   @keyframes shimmerSlide {
-    0% { left: -45%; }
-    100% { left: 100%; }
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(230%); }
   }
 
   /* ==========================================================================
@@ -4031,8 +4039,8 @@
     .nav-well { display: inline-flex; }
     .mobile-dock { display: none; }
     .pillar-grid { grid-template-columns: repeat(4, 1fr); }
-    .bento-two-col { grid-template-columns: 1.65fr 1fr; }
-    .sim-grid { grid-template-columns: 1fr 1.45fr; }
+    .bento-two-col { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
+    .sim-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); }
   }
 
   /* History Actions Row Layout */
@@ -5300,18 +5308,91 @@
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-    flex-shrink: 0;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .chart-header {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .chart-title-group {
+    min-width: 0;
+    flex: 1 1 200px;
   }
   .chart-header-actions .segment-well {
     height: var(--btn-h-sm);
     padding: 2px;
     gap: 2px;
+    max-width: 100%;
+    min-width: 0;
   }
   .chart-header-actions .segment-btn {
     height: 26px;
     padding: 0 13px;
     display: inline-flex;
     align-items: center;
+  }
+  /* Mobile overflow & flicker guards */
+  .loading-glass-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  #app-loading-screen .silk-prism-layer { display: none !important; }
+  #sim-preclose-note,
+  #ppm-fee-note {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .slider-group {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  input[type="range"].liquid-slider {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  @media (max-width: 768px) {
+    .liquid-slab {
+      overflow: hidden;
+      overflow: clip;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    .chart-header-actions {
+      width: 100%;
+      justify-content: flex-start;
+      gap: 6px !important;
+    }
+    input[type="range"].liquid-slider {
+      background-attachment: scroll, scroll !important;
+    }
+    .sim-wheel-row {
+      flex-wrap: wrap;
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
+  @media (max-width: 640px) {
+    .chart-header-actions .segment-btn {
+      padding: 0 9px !important;
+      font-size: 11px !important;
+    }
+    .pillar-grid > .pillar-card:last-child {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 400px) {
+    .pillar-card > div:last-child {
+      font-size: 10px !important;
+      gap: 4px !important;
+    }
   }
   /* Subtle resting visibility + clickable z-index on expand buttons so right-aligned chart controls feel balanced */
   .liquid-slab > .btn-chart-expand { opacity: 0.48; z-index: 20 !important; pointer-events: auto !important; }

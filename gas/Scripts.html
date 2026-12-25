@@ -792,7 +792,7 @@ function observeRevealItems() {
     if (savedToken) {
       VAULT_SESSION_TOKEN = savedToken;
       unlockVault(true);
-      refreshAppData();
+      refreshAppData(null, true);
       return;
     }
 
@@ -929,8 +929,8 @@ function observeRevealItems() {
 
             setTimeout(function() {
               unlockVault(false);
-              refreshAppData();
-            }, 300);
+              refreshAppData(null, true);
+            }, 180);
           } else {
             onFail(res && res.message, res && res.locked ? res.retryAfterSec : 0);
           }
@@ -944,17 +944,21 @@ function observeRevealItems() {
     }
   }
 
+  var VAULT_UNLOCK_DONE_AT = 0;
+
   function unlockVault(immediate) {
     document.body.classList.remove('vault-locked');
     var overlay = document.getElementById('pin-vault-screen');
     if (overlay) {
       if (immediate) {
+        VAULT_UNLOCK_DONE_AT = 0;
         overlay.style.display = 'none';
       } else {
+        VAULT_UNLOCK_DONE_AT = Date.now() + 260;
         overlay.classList.add('unlocking');
         setTimeout(function() {
           overlay.style.display = 'none';
-        }, 460);
+        }, 260);
       }
     }
     isPinAuthenticating = false;
@@ -963,7 +967,7 @@ function observeRevealItems() {
     setTimeout(function() {
       syncAllGliders(false);
       syncAllSegmentGliders(false);
-    }, 120);
+    }, immediate ? 120 : 300);
   }
 
   function lockVault(silent, customStatus) {
@@ -1013,14 +1017,14 @@ function observeRevealItems() {
     window.addEventListener('resize', function() { syncAllGliders(false); syncAllSegmentGliders(false); });
   }
 
-  function refreshAppData(onDone) {
+  function refreshAppData(onDone, skipHologram) {
     if (!VAULT_SESSION_TOKEN) {
       if (onDone) onDone(false);
       return;
     }
     var syncDot = document.getElementById('sync-dot');
     if (syncDot) syncDot.classList.add('syncing');
-    startLoadingHologram();
+    if (!skipHologram) startLoadingHologram();
 
     if (typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run
@@ -5248,8 +5252,13 @@ function observeRevealItems() {
     LOANS = Array.isArray(data.loans) ? data.loans.slice() : [];
     var loader = document.getElementById('app-loading-screen');
     if (loader) {
-      loader.classList.add('fade-out');
-      setTimeout(function() { if (loader.parentNode) loader.parentNode.removeChild(loader); }, 500);
+      var waitMs = Math.max(0, (typeof VAULT_UNLOCK_DONE_AT === 'number' ? VAULT_UNLOCK_DONE_AT : 0) - Date.now());
+      setTimeout(function() {
+        var el = document.getElementById('app-loading-screen');
+        if (!el) return;
+        el.classList.add('fade-out');
+        setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 340);
+      }, waitMs);
     }
     if (data.summary && data.summary.avgRecentMonthly) {
       var simSlider = document.getElementById('sim-monthly');
