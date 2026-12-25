@@ -6347,4 +6347,316 @@
     .btn-emissive, .btn-subtle, .btn-danger-glass { height: 38px; padding: 0 14px !important; font-size: 12px !important; }
   }
 
+  /* ==========================================================================
+     V116 LIVING BACKGROUND-REACTIVE GLASS THEMES & OPTICAL FROSTED GLASS
+     - 3 selectable ambient themes saved in localStorage ('insight_env_theme')
+     - Zero mouse/touch reactivity (calm cached 30fps world)
+     - Clear translucent optical glass slabs (no heavy black middle blocking light)
+     ========================================================================== */
+  #theme-bg-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 0;
+    pointer-events: none;
+    display: block;
+    transform: translateZ(0);
+  }
+  .lighting-stage {
+    background: transparent !important;
+    opacity: 0.14 !important;
+    pointer-events: none !important;
+  }
+  .lighting-stage::after {
+    opacity: 0.12 !important;
+  }
+  .contour-waves-container, .caustic-layer, .ambient-backdrop {
+    opacity: 0.45 !important;
+    transition: opacity 0.5s ease;
+  }
+  body[data-env-theme="firefly"] {
+    background: radial-gradient(ellipse 100% 70% at 50% 100%, #0a1714 0%, #060c13 56%, #03060b 100%) !important;
+  }
+  body[data-env-theme="ocean"] {
+    background: radial-gradient(ellipse 110% 75% at 50% 0%, #062030 0%, #03101d 54%, #02070f 100%) !important;
+  }
+  body[data-env-theme="nightsky"] {
+    background: radial-gradient(ellipse 110% 70% at 50% 0%, #0d1629 0%, #060b16 54%, #02050b 100%) !important;
+  }
+
+  /* Silence legacy diagonal sweep overlays — ambient emitters drive glass reactivity */
+  .silk-prism-layer, .silk-bevel-rim { display: none !important; }
+  .btn-emissive::after, .btn-subtle::after, .brand-orb::after, .nav-well::after,
+  .segment-well::after, .glow-badge::after, .pillar-icon::after, .roller-trigger::after,
+  .btn-lock-vault-header::after, .btn-theme-header::after, .sync-pill::after,
+  .liquid-table-wrap table tbody tr td::after {
+    background-image: none !important;
+  }
+
+  /* PIN Vault opens cleanly onto the living theme world (no double fullscreen blur) */
+  .pin-vault-overlay {
+    background: rgba(2, 6, 14, 0.16) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .pin-vault-card {
+    background: linear-gradient(160deg, rgba(16, 22, 32, 0.48) 0%, rgba(10, 15, 24, 0.56) 50%, rgba(6, 10, 18, 0.62) 100%) !important;
+    backdrop-filter: blur(14px) saturate(136%) brightness(1.02) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(136%) brightness(1.02) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-top: 1.5px solid rgba(255, 255, 255, 0.24) !important;
+  }
+
+  /* Header Actions Row + Compact Theme Pill */
+  .brand-actions-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .btn-theme-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.18s ease;
+  }
+  .btn-theme-header:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #FFFFFF;
+    transform: translateY(-1px);
+  }
+  .btn-theme-header:active { transform: scale(0.95); }
+  .theme-hdr-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: radial-gradient(#FEF08A, #84CC16);
+    box-shadow: 0 0 8px rgba(253, 224, 71, 0.65);
+  }
+  body[data-env-theme="ocean"] .theme-hdr-dot {
+    background: radial-gradient(#A5F3FC, #6366F1);
+    box-shadow: 0 0 8px rgba(103, 232, 249, 0.65);
+  }
+  body[data-env-theme="nightsky"] .theme-hdr-dot {
+    background: radial-gradient(#FFFFFF, #60A5FA);
+    box-shadow: 0 0 8px rgba(186, 230, 253, 0.65);
+  }
+
+  /* Floating Translucent Glass Theme Popover */
+  .env-theme-popover {
+    position: fixed;
+    top: 66px;
+    left: 20px;
+    z-index: 120000;
+    width: 248px;
+    max-width: calc(100vw - 24px);
+    padding: 8px;
+    border-radius: 18px;
+    background: linear-gradient(165deg, rgba(20, 30, 46, 0.78), rgba(8, 13, 24, 0.88));
+    backdrop-filter: blur(20px) saturate(155%);
+    -webkit-backdrop-filter: blur(20px) saturate(155%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top-color: rgba(255, 255, 255, 0.30);
+    box-shadow: 0 20px 50px -8px rgba(0, 0, 0, 0.80), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    transform-origin: top left;
+  }
+  .env-theme-popover.open {
+    display: flex;
+    animation: etpFadeIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes etpFadeIn {
+    from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .etp-title {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--text-muted);
+    padding: 4px 10px 6px;
+  }
+  .etp-option {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  }
+  .etp-option:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+  }
+  .etp-option.active {
+    background: rgba(255, 255, 255, 0.10);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+  }
+  .etp-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .etp-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+  .etp-text strong { font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+  .etp-text small { font-size: 10.5px; color: var(--text-muted); line-height: 1.25; }
+  .etp-check {
+    font-size: 12px;
+    font-weight: 800;
+    color: #FFFFFF;
+    opacity: 0;
+    flex-shrink: 0;
+  }
+  .etp-option.active .etp-check { opacity: 1; }
+
+  /* Subtle, localized optical glass reaction — only the nearest edge catches a soft kiss of light */
+  .liquid-slab > .env-face {
+    position: absolute; inset: 0; border-radius: inherit;
+    pointer-events: none !important; z-index: 2;
+    background-image:
+      radial-gradient(220px circle at var(--e1-x, -400px) var(--e1-y, -400px),
+        var(--e1-fc, rgba(253, 224, 71, 0.11)) 0%, var(--e1-fm, rgba(253, 224, 71, 0.035)) 44%, transparent 74%),
+      radial-gradient(180px circle at var(--e2-x, -400px) var(--e2-y, -400px),
+        var(--e2-fc, rgba(163, 230, 53, 0.08)) 0%, var(--e2-fm, rgba(163, 230, 53, 0.025)) 45%, transparent 74%);
+    opacity: var(--env-op, 0);
+  }
+  .liquid-slab > .env-bleed {
+    position: absolute; inset: -1px; border-radius: inherit; padding: 16px;
+    filter: blur(12px); -webkit-filter: blur(12px);
+    pointer-events: none !important; z-index: 2;
+    background-image:
+      radial-gradient(170px circle at var(--e1-x, -400px) var(--e1-y, -400px),
+        var(--e1-bc, rgba(253, 224, 71, 0.19)) 0%, transparent 72%),
+      radial-gradient(145px circle at var(--e2-x, -400px) var(--e2-y, -400px),
+        var(--e2-bc, rgba(163, 230, 53, 0.13)) 0%, transparent 72%);
+    opacity: var(--env-op, 0);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+  .liquid-slab > .env-rim {
+    position: absolute; inset: 0; border-radius: inherit; padding: 1.4px;
+    pointer-events: none !important; z-index: 7;
+    background-image:
+      radial-gradient(155px circle at var(--e1-x, -400px) var(--e1-y, -400px),
+        var(--e1-rc, rgba(254, 249, 195, 0.40)) 0%, var(--e1-bc, rgba(251, 191, 36, 0.14)) 38%, transparent 72%),
+      radial-gradient(130px circle at var(--e2-x, -400px) var(--e2-y, -400px),
+        var(--e2-rc, rgba(217, 249, 157, 0.28)) 0%, var(--e2-bc, rgba(163, 230, 53, 0.10)) 40%, transparent 72%);
+    opacity: var(--env-op, 0);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+
+  /* Smoked Optical Frosted Glass (~46–58% gentle dark tint: crisp contrast + soft light behind) */
+  body[data-env-theme="firefly"] .liquid-slab,
+  body[data-env-theme="firefly"] .hero-bento,
+  body[data-env-theme="firefly"] .yearly-card.active-year-removed {
+    background: linear-gradient(160deg,
+      rgba(16, 22, 26, 0.46) 0%,
+      rgba(10, 15, 20, 0.54) 48%,
+      rgba(6, 10, 15, 0.60) 100%) !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
+    border-top-color: rgba(255, 255, 255, 0.20) !important;
+    box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.13) !important;
+    backdrop-filter: blur(11px) saturate(132%) brightness(1.02) !important;
+    -webkit-backdrop-filter: blur(11px) saturate(132%) brightness(1.02) !important;
+  }
+  body[data-env-theme="ocean"] .liquid-slab,
+  body[data-env-theme="ocean"] .hero-bento,
+  body[data-env-theme="ocean"] .yearly-card.active-year-removed {
+    background: linear-gradient(160deg,
+      rgba(10, 26, 40, 0.44) 0%,
+      rgba(6, 18, 30, 0.52) 48%,
+      rgba(4, 12, 22, 0.58) 100%) !important;
+    border-color: rgba(165, 243, 252, 0.12) !important;
+    border-top-color: rgba(224, 242, 254, 0.22) !important;
+    box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(224, 242, 254, 0.15) !important;
+    backdrop-filter: blur(12px) saturate(138%) brightness(1.02) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(138%) brightness(1.02) !important;
+  }
+  body[data-env-theme="nightsky"] .liquid-slab,
+  body[data-env-theme="nightsky"] .hero-bento,
+  body[data-env-theme="nightsky"] .yearly-card.active-year-removed {
+    background: linear-gradient(160deg,
+      rgba(14, 20, 34, 0.46) 0%,
+      rgba(9, 14, 26, 0.54) 48%,
+      rgba(5, 9, 18, 0.60) 100%) !important;
+    border-color: rgba(203, 225, 255, 0.11) !important;
+    border-top-color: rgba(235, 245, 255, 0.21) !important;
+    box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(226, 238, 255, 0.14) !important;
+    backdrop-filter: blur(11px) saturate(128%) brightness(1.02) !important;
+    -webkit-backdrop-filter: blur(11px) saturate(128%) brightness(1.02) !important;
+  }
+
+  /* Soft subtle text shadow on muted labels inside frosted glass so glowing creatures never wash text out */
+  .liquid-slab .chart-title-group p,
+  .liquid-slab .pillar-meta,
+  .liquid-slab .kpi-sub,
+  .liquid-slab small,
+  .liquid-slab .muted,
+  .liquid-slab .sub-label {
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  }
+
+  /* Subtle live emitter reaction on small UI glass controls */
+  .brand-orb, .nav-well, .segment-well, .glow-badge, .pillar-icon,
+  .btn-emissive, .btn-subtle, .roller-trigger, .btn-theme-header,
+  .btn-lock-vault-header, .sync-pill, .liquid-table-wrap table tbody tr td {
+    box-shadow:
+      0 0 calc(var(--en-op, 0) * 16px) var(--en-glow, rgba(251, 191, 36, 0.34)),
+      inset 0 1px 0 rgba(255, 255, 255, calc(0.16 + var(--en-op, 0) * 0.40)),
+      inset 0 0 calc(var(--en-op, 0) * 12px) var(--en-in, rgba(253, 224, 71, 0.20)) !important;
+  }
+
+  @media (max-width: 768px) {
+    #history-records-list .liquid-slab {
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(14, 22, 36, 0.48) 100%) !important;
+      backdrop-filter: blur(8px) saturate(132%) !important;
+      -webkit-backdrop-filter: blur(8px) saturate(132%) !important;
+    }
+    .month-detail-pillar-card, .month-detail-item {
+      background: rgba(16, 24, 40, 0.62) !important;
+    }
+  }
+  @media (max-width: 440px) {
+    .brand-actions-row { gap: 4px; }
+    .btn-theme-header, .btn-lock-vault-header { padding: 3px 7px; font-size: 10px; }
+    .sync-pill { padding: 3px 6px; font-size: 10px; }
+    .env-theme-popover { left: 12px; right: 12px; width: auto; }
+  }
+
   </style>

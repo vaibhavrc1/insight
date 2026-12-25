@@ -615,6 +615,7 @@ function observeRevealItems() {
         c.insertBefore(rim, c.firstChild);
       }
     }
+    if (window.__envThemeEnsure) window.__envThemeEnsure();
   }
 
   function calibrateSilkPrismDurations() { return 2400; }
@@ -6702,6 +6703,875 @@ function observeRevealItems() {
   });
 
   window.onload = initApp;
+
+  /* ==========================================================================
+     V116 LIVING BACKGROUND-REACTIVE GLASS THEMES ENGINE
+     - 3 selectable themes: Firefly Meadow / Abyssal Tide / Quiet Night Sky
+     - Pre-baked sprite cache + full-res BG_CACHE + 30fps cap + hidden-tab pause
+     - Zero mouse/touch reactivity; dirty-checked CSS vars; proximity chart glow
+     ========================================================================== */
+  (function() {
+    var THEME_KEY = 'insight_env_theme';
+    var THEME_META = {
+      firefly:  { label: 'Firefly',  meta: '#07121a' },
+      ocean:    { label: 'Abyssal',  meta: '#051d30' },
+      nightsky: { label: 'Night Sky', meta: '#050d1c' }
+    };
+
+    function readSavedTheme() {
+      try {
+        var t = localStorage.getItem(THEME_KEY);
+        if (t && THEME_META[t]) return t;
+      } catch (e) {}
+      return 'firefly';
+    }
+
+    var THEME = readSavedTheme();
+    var canvas = document.getElementById('theme-bg-canvas');
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d', { alpha: true });
+    var W = window.innerWidth || 1280, H = window.innerHeight || 800;
+    var DPR = Math.min(1.5, window.devicePixelRatio || 1);
+    var LAST_RENDER_T = 0;
+    var LAST_PHYS_T = performance.now();
+    var LAST_CHART_REDRAW = 0;
+    var PAGE_HIDDEN = document.hidden;
+
+    function syncThemeUi() {
+      document.body.setAttribute('data-env-theme', THEME);
+      var lbl = document.getElementById('theme-hdr-label');
+      if (lbl && THEME_META[THEME]) lbl.textContent = THEME_META[THEME].label;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta && THEME_META[THEME]) meta.setAttribute('content', THEME_META[THEME].meta);
+      document.querySelectorAll('#env-theme-popover .etp-option').forEach(function(b) {
+        b.classList.toggle('active', b.getAttribute('data-theme') === THEME);
+      });
+    }
+    syncThemeUi();
+
+    function bakeGlowSprite(size, stops) {
+      var c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      var gctx = c.getContext('2d');
+      var r = size * 0.5;
+      var g = gctx.createRadialGradient(r, r, 0, r, r, r);
+      stops.forEach(function(s) { g.addColorStop(s[0], s[1]); });
+      gctx.fillStyle = g;
+      gctx.fillRect(0, 0, size, size);
+      return c;
+    }
+    var SPRITES = {
+      ffGold: bakeGlowSprite(128, [[0, 'rgba(255,254,235,1)'], [0.09, 'rgba(253,224,71,0.88)'], [0.30, 'rgba(251,191,36,0.34)'], [0.64, 'rgba(217,119,6,0.08)'], [1, 'rgba(251,191,36,0)']]),
+      ffLime: bakeGlowSprite(128, [[0, 'rgba(247,254,231,1)'], [0.09, 'rgba(190,242,100,0.84)'], [0.30, 'rgba(132,204,22,0.30)'], [0.64, 'rgba(77,124,15,0.08)'], [1, 'rgba(132,204,22,0)']]),
+      ocAqua: bakeGlowSprite(256, [[0, 'rgba(207,250,254,0.52)'], [0.28, 'rgba(34,211,238,0.26)'], [0.62, 'rgba(14,116,144,0.09)'], [1, 'rgba(14,116,144,0)']]),
+      ocMint: bakeGlowSprite(256, [[0, 'rgba(209,250,229,0.46)'], [0.30, 'rgba(52,211,153,0.22)'], [0.64, 'rgba(16,185,129,0.08)'], [1, 'rgba(16,185,129,0)']]),
+      ocIndigo: bakeGlowSprite(256, [[0, 'rgba(224,231,255,0.42)'], [0.32, 'rgba(129,140,248,0.20)'], [0.65, 'rgba(79,70,229,0.08)'], [1, 'rgba(79,70,229,0)']]),
+      stStar: bakeGlowSprite(64, [[0, 'rgba(255,255,255,1)'], [0.12, 'rgba(224,242,254,0.58)'], [0.42, 'rgba(147,197,253,0.12)'], [1, 'rgba(147,197,253,0)']]),
+      stPlaneRed: bakeGlowSprite(64, [[0, 'rgba(255,235,235,1)'], [0.18, 'rgba(248,113,113,0.60)'], [1, 'rgba(248,113,113,0)']]),
+      stPlaneGreen: bakeGlowSprite(64, [[0, 'rgba(236,253,245,1)'], [0.18, 'rgba(74,222,128,0.54)'], [1, 'rgba(74,222,128,0)']]),
+      stLantern: bakeGlowSprite(64, [[0, 'rgba(255,253,235,1)'], [0.16, 'rgba(254,240,138,0.82)'], [0.45, 'rgba(251,191,36,0.24)'], [1, 'rgba(251,191,36,0)']]),
+      ocMoon: bakeGlowSprite(128, [[0, 'rgba(248,253,255,0.96)'], [0.26, 'rgba(220,246,255,0.82)'], [0.46, 'rgba(125,211,252,0.42)'], [0.72, 'rgba(56,189,248,0.14)'], [1, 'rgba(14,116,144,0)']]),
+      ocMoonCyan: bakeGlowSprite(128, [[0, 'rgba(103,232,249,0.52)'], [0.45, 'rgba(34,211,238,0.26)'], [1, 'rgba(6,182,212,0)']])
+    };
+
+    var LH_POS = { x: 42, y: H * 0.82 };
+    var SKY_MOON = { x: W * 0.34, y: 46, r: 19 };
+    var OCEAN_MOON_X = W * 0.34;
+    var KELP_STEMS = [];
+    var LAST_LOCKED_BG = document.body.classList.contains('vault-locked');
+
+    // Measure exact open sky pocket between brand cluster (Lock) and nav pill so moon never overlaps buttons!
+    function getMoonAnchor(mode) {
+      var r = mode === 'ocean' ? Math.max(16, Math.min(22, W * 0.017)) : Math.max(14, Math.min(20, W * 0.0155));
+      var locked = document.body.classList.contains('vault-locked');
+      if (locked) {
+        return { x: W >= 768 ? W * 0.82 : W * 0.78, y: W >= 768 ? Math.max(58, H * 0.14) : 64, r: r };
+      }
+      if (W >= 1024) {
+        var brand = document.querySelector('.brand-cluster');
+        var nav = document.getElementById('main-nav-well');
+        if (brand && nav) {
+          var br = brand.getBoundingClientRect();
+          var nr = nav.getBoundingClientRect();
+          if (br.width > 0 && nr.width > 0 && nr.left - br.right > 36) {
+            return { x: (br.right + nr.left) * 0.5, y: Math.max(30, (br.top + br.bottom) * 0.5), r: Math.min(r, Math.max(12, (nr.left - br.right) * 0.24)) };
+          }
+        }
+        return { x: W * 0.355, y: 46, r: r };
+      }
+      // Mobile / tablet: sit cleanly in open top-right sky above the Night Sky / Lock pill row
+      return { x: Math.max(W - 44, W * 0.86), y: 27, r: Math.max(12, Math.min(15, W * 0.036)) };
+    }
+
+    function paintStarfield(c, bw, bh, count, maxYFrac, seedInit, spikeCount, avoidDisc) {
+      var seed = seedInit;
+      var nextR = function() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+      var palette = ['255,255,255', '224,240,255', '255,246,218', '205,228,255', '255,234,195'];
+      for (var i = 0; i < count; i++) {
+        var sx = nextR() * bw, sy = nextR() * bh * maxYFrac;
+        if (avoidDisc && Math.hypot(sx - avoidDisc.x, sy - avoidDisc.y) < avoidDisc.r * 1.04) continue;
+        var vFade = maxYFrac < 0.9 ? Math.max(0, 1 - sy / (bh * (maxYFrac + 0.04))) : 1;
+        var tier = nextR();
+        var sr = tier > 0.92 ? 1.1 : (tier > 0.7 ? 0.78 : 0.48);
+        var sa = (tier > 0.92 ? 0.98 : (tier > 0.7 ? 0.78 : 0.46 + nextR() * 0.24)) * Math.max(0.25, vFade);
+        var col = palette[Math.floor(nextR() * palette.length)];
+        c.fillStyle = 'rgba(' + col + ',' + sa.toFixed(2) + ')';
+        c.beginPath(); c.arc(sx, sy, sr, 0, Math.PI * 2); c.fill();
+        if (i < spikeCount && vFade > 0.35) {
+          var sl = 3.5 + nextR() * 3.5;
+          c.strokeStyle = 'rgba(' + col + ',' + (sa * 0.45).toFixed(2) + ')';
+          c.lineWidth = 0.65;
+          c.beginPath();
+          c.moveTo(sx - sl, sy); c.lineTo(sx + sl, sy);
+          c.moveTo(sx, sy - sl); c.lineTo(sx, sy + sl);
+          c.stroke();
+        }
+      }
+    }
+
+    function paintMoon(c, mx, my, mr, mode, glowRgb, discRgb) {
+      var pad = Math.ceil(mr * 3.0), sz = pad * 2;
+      var mc = document.createElement('canvas'); mc.width = sz; mc.height = sz;
+      var mctx = mc.getContext('2d');
+
+      if (mode === 'crescent') {
+        mctx.save();
+        mctx.translate(pad, pad);
+        mctx.rotate(-0.32);
+        var lg = mctx.createRadialGradient(mr * 0.42, -mr * 0.12, mr * 0.08, 0, 0, mr * 1.05);
+        lg.addColorStop(0, '#FFFFFF');
+        lg.addColorStop(0.55, 'rgb(' + discRgb + ')');
+        lg.addColorStop(1, 'rgba(' + glowRgb + ',0.94)');
+        mctx.fillStyle = lg;
+        mctx.beginPath(); mctx.arc(0, 0, mr, 0, Math.PI * 2); mctx.fill();
+        mctx.globalCompositeOperation = 'destination-out';
+        mctx.fillStyle = '#000';
+        mctx.beginPath(); mctx.arc(-mr * 0.40, -mr * 0.16, mr * 0.88, 0, Math.PI * 2); mctx.fill();
+        mctx.restore();
+
+        c.save();
+        c.globalCompositeOperation = 'screen';
+        c.filter = 'blur(' + Math.max(12, Math.round(mr * 0.85)) + 'px)';
+        c.globalAlpha = 0.55; c.drawImage(mc, mx - pad, my - pad);
+        c.filter = 'blur(' + Math.max(4, Math.round(mr * 0.28)) + 'px)';
+        c.globalAlpha = 0.72; c.drawImage(mc, mx - pad, my - pad);
+        c.filter = 'none';
+        c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+        c.drawImage(mc, mx - pad, my - pad);
+        c.restore();
+        return;
+      }
+
+      mctx.save();
+      mctx.beginPath(); mctx.arc(pad, pad, mr, 0, Math.PI * 2); mctx.clip();
+      var fg = mctx.createRadialGradient(pad - mr * 0.16, pad - mr * 0.18, mr * 0.05, pad, pad, mr);
+      fg.addColorStop(0, '#FFFFFF');
+      fg.addColorStop(0.62, 'rgb(' + discRgb + ')');
+      fg.addColorStop(0.92, 'rgba(206, 218, 236, 0.96)');
+      fg.addColorStop(1, 'rgba(182, 200, 224, 0.86)');
+      mctx.fillStyle = fg; mctx.fillRect(0, 0, sz, sz);
+      mctx.save();
+      mctx.filter = 'blur(' + Math.max(2.0, mr * 0.14).toFixed(1) + 'px)';
+      var maria = [
+        [-0.28, -0.18, 0.34, 0.24, 0.10], [0.20, -0.26, 0.26, 0.20, 0.08],
+        [-0.06, 0.16, 0.36, 0.22, 0.08], [0.30, 0.18, 0.22, 0.16, 0.09],
+        [-0.36, 0.28, 0.18, 0.14, 0.07]
+      ];
+      maria.forEach(function(m) {
+        mctx.fillStyle = 'rgba(110,128,158,' + m[4] + ')';
+        mctx.beginPath(); mctx.ellipse(pad + m[0] * mr, pad + m[1] * mr, m[2] * mr, m[3] * mr, 0.35, 0, Math.PI * 2); mctx.fill();
+      });
+      mctx.restore();
+      mctx.restore();
+
+      c.save();
+      c.globalCompositeOperation = 'screen';
+      var outer = c.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 4.4);
+      outer.addColorStop(0, 'rgba(' + glowRgb + ',0.22)');
+      outer.addColorStop(0.32, 'rgba(' + glowRgb + ',0.08)');
+      outer.addColorStop(0.70, 'rgba(' + glowRgb + ',0.02)');
+      outer.addColorStop(1, 'rgba(' + glowRgb + ',0)');
+      c.fillStyle = outer; c.beginPath(); c.arc(mx, my, mr * 4.4, 0, Math.PI * 2); c.fill();
+      c.filter = 'blur(' + Math.max(9, Math.round(mr * 0.55)) + 'px)';
+      c.globalAlpha = 0.50; c.drawImage(mc, mx - pad, my - pad);
+      c.filter = 'blur(' + Math.max(2, Math.round(mr * 0.16)) + 'px)';
+      c.globalAlpha = 0.65; c.drawImage(mc, mx - pad, my - pad);
+      c.filter = 'none';
+      c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+      c.drawImage(mc, mx - pad, my - pad);
+      c.restore();
+    }
+
+    var BG_CACHE = document.createElement('canvas');
+    var bgCtx = BG_CACHE.getContext('2d');
+    function rebuildBgCache() {
+      BG_CACHE.width = Math.max(1, Math.round(W * DPR));
+      BG_CACHE.height = Math.max(1, Math.round(H * DPR));
+      bgCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      bgCtx.clearRect(0, 0, W, H);
+      var seed = 4242;
+      var nextR = function() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+      if (THEME === 'firefly') {
+        var sky = bgCtx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#030713'); sky.addColorStop(0.52, '#071420');
+        sky.addColorStop(0.84, '#0c2320'); sky.addColorStop(1, '#040c0b');
+        bgCtx.fillStyle = sky; bgCtx.fillRect(0, 0, W, H);
+        var mist = bgCtx.createRadialGradient(W * 0.52, H * 0.88, 0, W * 0.52, H * 0.88, W * 0.58);
+        mist.addColorStop(0, 'rgba(56, 128, 98, 0.30)'); mist.addColorStop(0.55, 'rgba(22, 62, 54, 0.14)'); mist.addColorStop(1, 'rgba(0,0,0,0)');
+        bgCtx.fillStyle = mist; bgCtx.fillRect(0, 0, W, H);
+        var ffM = getMoonAnchor('firefly');
+        var ffMx = ffM.x, ffMy = ffM.y, ffMr = ffM.r;
+        paintStarfield(bgCtx, W, H, 128, 0.74, 2026, 8, { x: ffMx, y: ffMy, r: ffMr });
+        paintMoon(bgCtx, ffMx, ffMy, ffMr, 'crescent', '253,234,178', '255,248,224');
+        bgCtx.fillStyle = 'rgba(7, 22, 24, 0.62)';
+        bgCtx.beginPath(); bgCtx.moveTo(0, H);
+        bgCtx.quadraticCurveTo(W * 0.25, H * 0.80, W * 0.54, H * 0.86);
+        bgCtx.quadraticCurveTo(W * 0.80, H * 0.92, W, H * 0.80);
+        bgCtx.lineTo(W, H); bgCtx.closePath(); bgCtx.fill();
+        bgCtx.fillStyle = 'rgba(5, 16, 16, 0.82)';
+        bgCtx.beginPath(); bgCtx.moveTo(0, H);
+        bgCtx.quadraticCurveTo(W * 0.20, H * 0.86, W * 0.48, H * 0.90);
+        bgCtx.quadraticCurveTo(W * 0.78, H * 0.94, W, H * 0.85);
+        bgCtx.lineTo(W, H); bgCtx.closePath(); bgCtx.fill();
+        bgCtx.fillStyle = 'rgba(3, 12, 12, 0.90)';
+        for (var i = 0; i < 46; i++) {
+          var tx = (i / 45) * W + (nextR() - 0.5) * 18;
+          var base = H * (0.91 - 0.03 * Math.sin(tx / W * Math.PI * 2.2));
+          var th = 22 + nextR() * 42, tw = 8 + nextR() * 8;
+          bgCtx.beginPath(); bgCtx.moveTo(tx, base - th); bgCtx.lineTo(tx - tw, base + 20); bgCtx.lineTo(tx + tw, base + 20); bgCtx.closePath(); bgCtx.fill();
+        }
+        bgCtx.strokeStyle = 'rgba(2, 9, 8, 0.95)';
+        for (var g = 0; g < 54; g++) {
+          var gx = g < 27 ? nextR() * W * 0.28 : W - nextR() * W * 0.28;
+          var gh = 26 + nextR() * 76, lean = (g < 27 ? 1 : -1) * (8 + nextR() * 20);
+          bgCtx.lineWidth = 1.0 + nextR() * 1.5;
+          bgCtx.beginPath(); bgCtx.moveTo(gx, H + 4); bgCtx.quadraticCurveTo(gx + lean * 0.5, H - gh * 0.55, gx + lean, H - gh); bgCtx.stroke();
+        }
+      } else if (THEME === 'ocean') {
+        var sea = bgCtx.createLinearGradient(0, 0, 0, H);
+        sea.addColorStop(0, '#0a3a54'); sea.addColorStop(0.28, '#052136');
+        sea.addColorStop(0.72, '#031221'); sea.addColorStop(1, '#01070f');
+        bgCtx.fillStyle = sea; bgCtx.fillRect(0, 0, W, H);
+        var ocM = getMoonAnchor('ocean');
+        OCEAN_MOON_X = ocM.x;
+        var sw = bgCtx.createRadialGradient(OCEAN_MOON_X, -14, 0, OCEAN_MOON_X, 26, W * 0.56);
+        sw.addColorStop(0, 'rgba(186, 230, 253, 0.42)'); sw.addColorStop(0.28, 'rgba(56, 189, 248, 0.20)');
+        sw.addColorStop(0.62, 'rgba(14, 116, 144, 0.06)'); sw.addColorStop(1, 'rgba(0,0,0,0)');
+        bgCtx.fillStyle = sw; bgCtx.fillRect(0, 0, W, H * 0.62);
+        bgCtx.fillStyle = 'rgba(2, 10, 18, 0.84)';
+        bgCtx.beginPath(); bgCtx.moveTo(0, H);
+        bgCtx.quadraticCurveTo(W * 0.16, H * 0.86, W * 0.34, H * 0.96);
+        bgCtx.quadraticCurveTo(W * 0.55, H * 1.0, W * 0.72, H * 0.94);
+        bgCtx.quadraticCurveTo(W * 0.88, H * 0.86, W, H * 0.90);
+        bgCtx.lineTo(W, H); bgCtx.closePath(); bgCtx.fill();
+        KELP_STEMS = [];
+        for (var k = 0; k < 14; k++) {
+          KELP_STEMS.push({
+            kx: k < 7 ? 18 + k * 24 + nextR() * 14 : W - 18 - (k - 7) * 24 - nextR() * 14,
+            kh: 95 + nextR() * 175, phase: nextR() * Math.PI * 2, amp: 12 + nextR() * 14, lw: 2.2 + nextR() * 1.8
+          });
+        }
+        for (var sp = 0; sp < 48; sp++) {
+          bgCtx.fillStyle = 'rgba(186,230,253,' + (0.12 + nextR() * 0.24).toFixed(2) + ')';
+          bgCtx.beginPath(); bgCtx.arc(nextR() * W, nextR() * H, 0.55 + nextR() * 0.75, 0, Math.PI * 2); bgCtx.fill();
+        }
+      } else if (THEME === 'nightsky') {
+        var nsky = bgCtx.createLinearGradient(0, 0, 0, H);
+        nsky.addColorStop(0, '#020510'); nsky.addColorStop(0.50, '#071124');
+        nsky.addColorStop(0.84, '#0c1c36'); nsky.addColorStop(1, '#040914');
+        bgCtx.fillStyle = nsky; bgCtx.fillRect(0, 0, W, H);
+        bgCtx.save();
+        bgCtx.translate(W * 0.48, H * 0.36); bgCtx.rotate(-0.42);
+        var neb1 = bgCtx.createRadialGradient(0, 0, 0, 0, 0, W * 0.60);
+        neb1.addColorStop(0, 'rgba(139, 168, 224, 0.16)'); neb1.addColorStop(0.32, 'rgba(99, 118, 198, 0.09)');
+        neb1.addColorStop(0.68, 'rgba(20, 72, 120, 0.04)'); neb1.addColorStop(1, 'rgba(0,0,0,0)');
+        bgCtx.scale(1, 0.31); bgCtx.fillStyle = neb1;
+        bgCtx.beginPath(); bgCtx.arc(0, 0, W * 0.60, 0, Math.PI * 2); bgCtx.fill();
+        var neb2 = bgCtx.createRadialGradient(W * 0.06, -8, 0, W * 0.06, -8, W * 0.28);
+        neb2.addColorStop(0, 'rgba(253, 230, 184, 0.09)'); neb2.addColorStop(1, 'rgba(0,0,0,0)');
+        bgCtx.fillStyle = neb2; bgCtx.beginPath(); bgCtx.arc(W * 0.06, -8, W * 0.28, 0, Math.PI * 2); bgCtx.fill();
+        bgCtx.restore();
+        SKY_MOON = getMoonAnchor('nightsky');
+        paintStarfield(bgCtx, W, H, 185, 0.84, 8087, 11, SKY_MOON);
+        paintMoon(bgCtx, SKY_MOON.x, SKY_MOON.y, SKY_MOON.r, 'full', '214,232,255', '240,246,255');
+        var seaY = H * 0.86;
+        var hzGlow = bgCtx.createRadialGradient(W * 0.52, seaY, 0, W * 0.52, seaY, W * 0.55);
+        hzGlow.addColorStop(0, 'rgba(64, 108, 168, 0.20)'); hzGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        bgCtx.fillStyle = hzGlow; bgCtx.fillRect(0, seaY - 120, W, 140);
+        var seaGrad = bgCtx.createLinearGradient(0, seaY, 0, H);
+        seaGrad.addColorStop(0, '#071528'); seaGrad.addColorStop(1, '#02070f');
+        bgCtx.fillStyle = seaGrad; bgCtx.fillRect(0, seaY, W, H - seaY);
+        bgCtx.fillStyle = 'rgba(3, 8, 16, 0.88)';
+        bgCtx.beginPath(); bgCtx.moveTo(W * 0.78, seaY + 2);
+        bgCtx.quadraticCurveTo(W * 0.88, seaY - 22, W * 0.96, seaY - 10);
+        bgCtx.lineTo(W, seaY - 14); bgCtx.lineTo(W, H); bgCtx.lineTo(W * 0.78, H); bgCtx.closePath(); bgCtx.fill();
+        var lx = W >= 1024 ? Math.max(30, Math.min(48, W * 0.033)) : Math.max(28, W * 0.09);
+        var cliffTop = seaY - 26;
+        bgCtx.fillStyle = '#030812';
+        bgCtx.beginPath(); bgCtx.moveTo(0, H); bgCtx.lineTo(0, cliffTop - 8);
+        bgCtx.quadraticCurveTo(lx * 0.72, cliffTop - 10, lx + 12, cliffTop);
+        bgCtx.quadraticCurveTo(lx + 42, cliffTop + 8, lx + 74, seaY + 2);
+        bgCtx.lineTo(lx + 74, H); bgCtx.closePath(); bgCtx.fill();
+        var baseY = cliffTop + 2, topY = baseY - 30;
+        bgCtx.fillStyle = '#0b1322';
+        bgCtx.beginPath();
+        bgCtx.moveTo(lx - 5.2, baseY); bgCtx.lineTo(lx - 3.0, topY + 6);
+        bgCtx.lineTo(lx + 3.0, topY + 6); bgCtx.lineTo(lx + 5.2, baseY);
+        bgCtx.closePath(); bgCtx.fill();
+        bgCtx.fillStyle = 'rgba(203, 213, 225, 0.24)'; bgCtx.fillRect(lx - 3.6, topY + 13, 7.2, 5);
+        bgCtx.fillStyle = 'rgba(248, 113, 113, 0.22)'; bgCtx.fillRect(lx - 4.0, topY + 20, 8.0, 4);
+        bgCtx.fillStyle = '#111d32'; bgCtx.fillRect(lx - 4.4, topY + 5, 8.8, 1.8);
+        bgCtx.beginPath(); bgCtx.arc(lx, topY + 1.5, 3.0, Math.PI, 0); bgCtx.fill();
+        bgCtx.fillStyle = 'rgba(254, 249, 195, 0.96)'; bgCtx.fillRect(lx - 2.0, topY + 1.5, 4.0, 3.6);
+        LH_POS = { x: lx, y: topY + 3.0 };
+      }
+    }
+
+    var VIS_SLABS = [], VIS_SMALLS = [], VIS_CHARTS = [];
+    var CACHE_AT = 0;
+
+    function resize() {
+      W = window.innerWidth || 1280; H = window.innerHeight || 800;
+      DPR = Math.min(1.5, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      rebuildBgCache();
+      CACHE_AT = 0;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    window.addEventListener('scroll', function() { CACHE_AT = 0; }, { passive: true });
+    document.addEventListener('visibilitychange', function() { PAGE_HIDDEN = document.hidden; LAST_PHYS_T = performance.now(); });
+
+    function ensureEnvLayers() {
+      document.querySelectorAll('.liquid-slab').forEach(function(card) {
+        if (card.closest('#app-loading-screen')) return;
+        if (!card.querySelector(':scope > .env-face')) {
+          var d1 = document.createElement('div'); d1.className = 'env-face'; d1.setAttribute('aria-hidden', 'true');
+          card.insertBefore(d1, card.firstChild);
+        }
+        if (!card.querySelector(':scope > .env-bleed')) {
+          var d2 = document.createElement('div'); d2.className = 'env-bleed'; d2.setAttribute('aria-hidden', 'true');
+          card.insertBefore(d2, card.firstChild);
+        }
+        if (!card.querySelector(':scope > .env-rim')) {
+          var d3 = document.createElement('div'); d3.className = 'env-rim'; d3.setAttribute('aria-hidden', 'true');
+          card.insertBefore(d3, card.firstChild);
+        }
+      });
+    }
+    window.__envThemeEnsure = function() { ensureEnvLayers(); CACHE_AT = 0; };
+
+    function refreshDomCache(now) {
+      if (now - CACHE_AT < 650 && VIS_SLABS.length) return;
+      CACHE_AT = now;
+      var locked = document.body.classList.contains('vault-locked');
+      if (locked !== LAST_LOCKED_BG) { LAST_LOCKED_BG = locked; rebuildBgCache(); }
+      var root = locked ? document.getElementById('pin-vault-screen') : (document.querySelector('.view-section.active') || document);
+      VIS_SLABS = [];
+      if (root) {
+        root.querySelectorAll('.liquid-slab').forEach(function(card) {
+          if (card.closest('#app-loading-screen')) return;
+          var r = card.getBoundingClientRect();
+          if (r.width < 24 || r.height < 24 || r.bottom < -40 || r.top > H + 40) return;
+          VIS_SLABS.push({ el: card, l: r.left, t: r.top, w: r.width, h: r.height, lastOp: -1, lastX: -999, lastY: -999 });
+        });
+      }
+      VIS_SMALLS = [];
+      var seen = new Set();
+      var sel = '.brand-orb,.nav-well,.segment-well,.glow-badge,.pillar-icon,.btn-emissive,.btn-subtle,.roller-trigger,.btn-theme-header,.btn-lock-vault-header,.sync-pill,.liquid-table-wrap table tbody tr td';
+      var scopes = locked ? [] : [document.querySelector('.top-header'), document.getElementById('mobile-dock'), root];
+      scopes.forEach(function(sc) {
+        if (!sc) return;
+        sc.querySelectorAll(sel).forEach(function(el) {
+          if (seen.has(el)) return;
+          var r = el.getBoundingClientRect();
+          if (r.width < 6 || r.height < 4 || r.bottom < -20 || r.top > H + 20) return;
+          seen.add(el);
+          VIS_SMALLS.push({ el: el, cx: r.left + r.width * 0.5, cy: r.top + r.height * 0.5, lastOp: -1 });
+        });
+      });
+      VIS_CHARTS = (typeof getVisibleChartInstances === 'function') ? getVisibleChartInstances(H) : [];
+    }
+
+    function rand(a, b) { return a + Math.random() * (b - a); }
+    function makeFirefly(i, startVisible) {
+      return {
+        x: startVisible ? rand(W * 0.16, W * 0.84) : rand(W * 0.10, W * 0.90),
+        y: rand(H * 0.18, H * 0.78),
+        vx: rand(-20, 20) || 11, vy: rand(-13, 13) || 6,
+        wanderSeed: Math.random() * 100,
+        size: rand(2.3, 3.0),
+        sprite: i === 2 ? SPRITES.ffLime : SPRITES.ffGold,
+        hue: i === 2 ? 78 : 46,
+        state: startVisible ? 'glow' : 'dormant',
+        timer: startVisible ? rand(0.6, 1.4) : rand(1.0, 3.8),
+        dur: startVisible ? rand(5.4, 7.2) : rand(2.0, 4.6),
+        power: 0, trail: []
+      };
+    }
+    var FIREFLIES = [makeFirefly(0, true), makeFirefly(1, true), makeFirefly(2, false)];
+
+    function makeJelly(i, startVisible) {
+      var sprites = [SPRITES.ocAqua, SPRITES.ocMint, SPRITES.ocIndigo];
+      var hues = [188, 162, 232];
+      return {
+        x: startVisible ? [W * 0.24, W * 0.76, W * 0.50][i] : rand(W * 0.12, W * 0.88),
+        y: startVisible ? [H * 0.44, H * 0.62, H * 0.82][i] : H + 90,
+        vx: rand(-10, 10), vy: rand(-18, -11), r: rand(24, 34),
+        sprite: sprites[i % 3], hue: hues[i % 3], phase: Math.random() * Math.PI * 2,
+        state: startVisible ? 'glow' : 'dormant',
+        timer: startVisible ? rand(0.5, 1.8) : rand(1.8, 4.2),
+        dur: startVisible ? rand(7.5, 10.5) : rand(2.2, 4.8),
+        power: 0
+      };
+    }
+    var WISPS = [makeJelly(0, true), makeJelly(1, true), makeJelly(2, false)];
+    var BUBBLES = [];
+    for (var bi = 0; bi < 28; bi++) {
+      BUBBLES.push({
+        x: (bi % 4 === 0 ? W * 0.16 : bi % 4 === 1 ? W * 0.46 : bi % 4 === 2 ? W * 0.78 : rand(0, W)) + rand(-36, 36),
+        y: Math.random() * H, r: rand(1.8, 4.8), vy: rand(18, 36), wob: Math.random() * Math.PI * 2
+      });
+    }
+
+    var TWINKLERS = [];
+    var twRx = [0.12, 0.28, 0.47, 0.64, 0.82, 0.93];
+    var twRy = [0.10, 0.22, 0.08, 0.19, 0.12, 0.28];
+    for (var ti = 0; ti < 6; ti++) TWINKLERS.push({ rx: twRx[ti], ry: twRy[ti], phase: ti * 1.4, speed: 0.55 + ti * 0.12 });
+
+    var SKY_EVENT = null;
+    var NEXT_SKY_EVENT = performance.now() + 1800;
+    var SKY_SEQ = 0;
+    function spawnSkyEvent() {
+      var kinds = ['meteor', 'plane', 'lighthouse', 'satellite'];
+      var kind = kinds[SKY_SEQ % kinds.length];
+      SKY_SEQ++;
+      if (kind === 'meteor') {
+        SKY_EVENT = { kind: 'meteor', t0: performance.now(), dur: 1450, x0: rand(W * 0.10, W * 0.52), y0: rand(H * 0.04, H * 0.22), dx: rand(310, 480), dy: rand(110, 185) };
+      } else if (kind === 'plane') {
+        var goRight = Math.random() < 0.6;
+        SKY_EVENT = { kind: 'plane', t0: performance.now(), dur: 9500, x0: goRight ? -30 : W + 30, x1: goRight ? W + 30 : -30, y0: rand(H * 0.10, H * 0.28), y1: rand(H * 0.07, H * 0.24) };
+      } else if (kind === 'satellite') {
+        SKY_EVENT = { kind: 'satellite', t0: performance.now(), dur: 9000, x0: W * 0.06, y0: H * 0.30, x1: W * 0.94, y1: H * 0.06 };
+      } else {
+        SKY_EVENT = { kind: 'lighthouse', t0: performance.now(), dur: 6400 };
+      }
+    }
+
+    var ACTIVE_LIGHTS = [];
+    if (typeof UNIFIED_CHART_FLARE_PLUGIN !== 'undefined') {
+      UNIFIED_CHART_FLARE_PLUGIN.afterDatasetsDraw = function(chart) {
+        if (!ACTIVE_LIGHTS.length || !chart.canvas || !chart.chartArea) return;
+        var r = chart.canvas.getBoundingClientRect(), cctx = chart.ctx;
+        cctx.save(); cctx.globalCompositeOperation = 'screen';
+        for (var i = 0; i < ACTIVE_LIGHTS.length; i++) {
+          var lt = ACTIVE_LIGHTS[i];
+          if (lt.power < 0.08) continue;
+          var lx = lt.x - r.left, ly = lt.y - r.top;
+          if (lx < -lt.radius || lx > r.width + lt.radius || ly < -lt.radius || ly > r.height + lt.radius) continue;
+          var gr = cctx.createRadialGradient(lx, ly, 0, lx, ly, lt.radius * 0.85);
+          gr.addColorStop(0, 'hsla(' + lt.hue + ',92%,84%,' + (0.34 * lt.power).toFixed(3) + ')');
+          gr.addColorStop(0.55, 'hsla(' + lt.hue + ',88%,66%,' + (0.14 * lt.power).toFixed(3) + ')');
+          gr.addColorStop(1, 'hsla(' + lt.hue + ',88%,66%,0)');
+          chart.data.datasets.forEach(function(ds, di) {
+            var m = chart.getDatasetMeta(di); if (!m || m.hidden) return;
+            if (m.type === 'line' && m.dataset && m.dataset.path) {
+              cctx.beginPath(); m.dataset.path(cctx);
+              cctx.strokeStyle = gr; cctx.lineWidth = (Number(ds.borderWidth) || 2.5) + 1.2; cctx.stroke();
+            } else if (m.type === 'doughnut' || m.type === 'pie') {
+              m.data.forEach(function(a) {
+                var p = a.getProps(['x','y','startAngle','endAngle','innerRadius','outerRadius'], true);
+                cctx.beginPath(); cctx.arc(p.x,p.y,p.outerRadius,p.startAngle,p.endAngle);
+                cctx.arc(p.x,p.y,p.innerRadius,p.endAngle,p.startAngle,true); cctx.closePath();
+                cctx.fillStyle = gr; cctx.globalAlpha = 0.28; cctx.fill(); cctx.globalAlpha = 1;
+              });
+            }
+          });
+        }
+        cctx.restore();
+      };
+    }
+
+    function updateDomDirty(now) {
+      var anyNearChart = false;
+      for (var i = 0; i < VIS_SLABS.length; i++) {
+        var s = VIS_SLABS[i];
+        var b1 = null, s1 = 0, b2 = null, s2 = 0;
+        for (var k = 0; k < ACTIVE_LIGHTS.length; k++) {
+          var lt = ACTIVE_LIGHTS[k];
+          var dx = lt.x - Math.max(s.l, Math.min(s.l + s.w, lt.x));
+          var dy = lt.y - Math.max(s.t, Math.min(s.t + s.h, lt.y));
+          var infl = Math.max(0, 1 - Math.hypot(dx, dy) / (lt.radius * 0.78)) * lt.power;
+          if (infl > s1) { b2 = b1; s2 = s1; b1 = { lt: lt, infl: infl }; s1 = infl; }
+          else if (infl > s2) { b2 = { lt: lt, infl: infl }; s2 = infl; }
+        }
+        var op = b1 ? Math.min(0.88, s1) : 0;
+        if (Math.abs(op - s.lastOp) < 0.008 && (!b1 || (Math.abs(b1.lt.x - s.lastX) < 3 && Math.abs(b1.lt.y - s.lastY) < 3))) continue;
+        s.lastOp = op;
+        if (!b1 || op < 0.015) { s.el.style.setProperty('--env-op', '0'); continue; }
+        var l1 = b1.lt;
+        s.lastX = l1.x; s.lastY = l1.y;
+        s.el.style.setProperty('--env-op', op.toFixed(3));
+        s.el.style.setProperty('--e1-x', (l1.x - s.l).toFixed(1) + 'px');
+        s.el.style.setProperty('--e1-y', (l1.y - s.t).toFixed(1) + 'px');
+        s.el.style.setProperty('--e1-fc', 'hsla(' + l1.hue + ',92%,78%,' + (0.11 * s1).toFixed(3) + ')');
+        s.el.style.setProperty('--e1-fm', 'hsla(' + l1.hue + ',90%,68%,' + (0.035 * s1).toFixed(3) + ')');
+        s.el.style.setProperty('--e1-bc', 'hsla(' + l1.hue + ',90%,68%,' + (0.19 * s1).toFixed(3) + ')');
+        s.el.style.setProperty('--e1-rc', 'hsla(' + l1.hue + ',95%,90%,' + (0.40 * s1).toFixed(3) + ')');
+        if (b2 && s2 > 0.02) {
+          var l2 = b2.lt;
+          s.el.style.setProperty('--e2-x', (l2.x - s.l).toFixed(1) + 'px');
+          s.el.style.setProperty('--e2-y', (l2.y - s.t).toFixed(1) + 'px');
+          s.el.style.setProperty('--e2-fc', 'hsla(' + l2.hue + ',90%,76%,' + (0.08 * s2).toFixed(3) + ')');
+          s.el.style.setProperty('--e2-fm', 'hsla(' + l2.hue + ',88%,66%,' + (0.025 * s2).toFixed(3) + ')');
+          s.el.style.setProperty('--e2-bc', 'hsla(' + l2.hue + ',88%,66%,' + (0.13 * s2).toFixed(3) + ')');
+          s.el.style.setProperty('--e2-rc', 'hsla(' + l2.hue + ',92%,88%,' + (0.28 * s2).toFixed(3) + ')');
+        } else {
+          s.el.style.setProperty('--e2-x', '-400px');
+        }
+      }
+
+      for (var j = 0; j < VIS_SMALLS.length; j++) {
+        var gm = VIS_SMALLS[j];
+        var best = 0, hue = 46;
+        for (var m = 0; m < ACTIVE_LIGHTS.length; m++) {
+          var lt2 = ACTIVE_LIGHTS[m];
+          var inf = Math.max(0, 1 - Math.hypot(gm.cx - lt2.x, gm.cy - lt2.y) / (lt2.radius + 35)) * lt2.power;
+          if (inf > best) { best = inf; hue = lt2.hue; }
+        }
+        if (Math.abs(best - gm.lastOp) < 0.012) continue;
+        gm.lastOp = best;
+        gm.el.style.setProperty('--en-op', best.toFixed(3));
+        if (best > 0.03) {
+          gm.el.style.setProperty('--en-glow', 'hsla(' + hue + ',90%,66%,0.22)');
+          gm.el.style.setProperty('--en-in', 'hsla(' + hue + ',90%,72%,0.12)');
+        }
+      }
+
+      if (ACTIVE_LIGHTS.length && now - LAST_CHART_REDRAW > 50) {
+        for (var ci = 0; ci < VIS_CHARTS.length; ci++) {
+          var ch = VIS_CHARTS[ci];
+          if (!ch || !ch.canvas) continue;
+          var r = ch.canvas.getBoundingClientRect();
+          for (var q = 0; q < ACTIVE_LIGHTS.length; q++) {
+            var lt3 = ACTIVE_LIGHTS[q];
+            if (lt3.power > 0.08 && lt3.x > r.left - lt3.radius && lt3.x < r.right + lt3.radius && lt3.y > r.top - lt3.radius && lt3.y < r.bottom + lt3.radius) {
+              try { ch.draw(); } catch (e) {}
+              anyNearChart = true;
+              break;
+            }
+          }
+        }
+        if (anyNearChart) LAST_CHART_REDRAW = now;
+      }
+    }
+
+    function frame(now) {
+      requestAnimationFrame(frame);
+      if (PAGE_HIDDEN || now - LAST_RENDER_T < 32) return;
+      LAST_RENDER_T = now;
+      var dt = Math.min(0.08, Math.max(0.01, (now - LAST_PHYS_T) / 1000));
+      LAST_PHYS_T = now;
+
+      refreshDomCache(now);
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(BG_CACHE, 0, 0, W, H);
+      ACTIVE_LIGHTS = [];
+
+      if (THEME === 'firefly') {
+        for (var mi = 0; mi < 2; mi++) {
+          var mx = W * (0.28 + mi * 0.44) + Math.sin(now * 0.00018 + mi * 2.4) * 90;
+          var mg = ctx.createRadialGradient(mx, H * 0.88, 0, mx, H * 0.88, W * 0.34);
+          mg.addColorStop(0, 'rgba(134, 212, 182, 0.07)'); mg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = mg; ctx.fillRect(0, H * 0.68, W, H * 0.32);
+        }
+        for (var t1 = 0; t1 < 4; t1++) {
+          var tw = TWINKLERS[t1];
+          tw.phase += dt * tw.speed;
+          ctx.globalAlpha = (0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(tw.phase), 2.0)) * 0.72;
+          ctx.drawImage(SPRITES.stStar, tw.rx * W - 9, tw.ry * H - 9, 18, 18);
+          ctx.globalAlpha = 1;
+        }
+        FIREFLIES.forEach(function(f, idx) {
+          f.timer += dt;
+          if (f.state === 'dormant') {
+            f.power = 0; f.trail = [];
+            if (f.timer >= f.dur) {
+              f.state = 'glow'; f.timer = 0; f.dur = rand(5.0, 7.2);
+              f.x = rand(W * 0.12, W * 0.88); f.y = rand(H * 0.16, H * 0.82);
+              f.vx = rand(-22, 22) || 12; f.vy = rand(-14, 14) || 6;
+            }
+            return;
+          }
+          var u = Math.min(1, f.timer / f.dur);
+          var fade = u < 0.16 ? u / 0.16 : (u > 0.80 ? (1 - u) / 0.20 : 1);
+          f.power = fade * (0.78 + 0.22 * Math.sin(f.timer * 1.4 + idx));
+          f.wanderSeed += dt * 0.72;
+          f.vx += Math.sin(f.wanderSeed * 1.4 + idx) * 14 * dt;
+          f.vy += Math.cos(f.wanderSeed * 1.1 + idx * 2) * 11 * dt;
+          var spd = Math.hypot(f.vx, f.vy);
+          if (spd > 38) { f.vx *= 38 / spd; f.vy *= 38 / spd; }
+          f.x += f.vx * dt; f.y += f.vy * dt;
+          if (f.x < 10) f.vx = Math.abs(f.vx); if (f.x > W - 10) f.vx = -Math.abs(f.vx);
+          if (f.y < 14) f.vy = Math.abs(f.vy); if (f.y > H - 24) f.vy = -Math.abs(f.vy);
+          f.trail.push({ x: f.x, y: f.y, p: f.power });
+          if (f.trail.length > 8) f.trail.shift();
+          for (var k = 0; k < f.trail.length - 1; k++) {
+            var tr = f.trail[k], frac = (k + 1) / f.trail.length;
+            ctx.fillStyle = 'hsla(' + f.hue + ',95%,74%,' + (tr.p * 0.26 * frac).toFixed(3) + ')';
+            ctx.beginPath(); ctx.arc(tr.x, tr.y, f.size * 0.65 * frac, 0, Math.PI * 2); ctx.fill();
+          }
+          var sprSz = f.size * 36;
+          ctx.globalAlpha = Math.min(1, f.power);
+          ctx.drawImage(f.sprite, f.x - sprSz * 0.5, f.y - sprSz * 0.5, sprSz, sprSz);
+          ctx.globalAlpha = 1;
+          if (f.power > 0.08) ACTIVE_LIGHTS.push({ x: f.x, y: f.y, hue: f.hue, power: f.power * 0.96, radius: 225 });
+          if (u >= 1) { f.state = 'dormant'; f.timer = 0; f.dur = rand(1.8, 4.5); }
+        });
+      } else if (THEME === 'ocean') {
+        var tSec = now * 0.001;
+        var ocMy = document.body.classList.contains('vault-locked') ? Math.max(58, H * 0.12) : (W >= 1024 ? 38 : 26);
+        var rayAngles = [-0.52, -0.22, 0.08, 0.36, 0.64];
+        for (var ri = 0; ri < rayAngles.length; ri++) {
+          var ang = rayAngles[ri] + Math.sin(tSec * 0.42 + ri * 1.5) * 0.06;
+          var spread = 0.075 + (ri % 2) * 0.025, rLen = H * 1.05;
+          var bx = OCEAN_MOON_X + (ri - 2) * 14;
+          var beam = ctx.createLinearGradient(bx, 0, bx + Math.sin(ang) * rLen, Math.cos(ang) * rLen * 0.85);
+          beam.addColorStop(0, ri === 1 || ri === 2 ? 'rgba(186, 230, 253, 0.16)' : 'rgba(125, 211, 252, 0.11)');
+          beam.addColorStop(0.55, 'rgba(34, 211, 238, 0.035)'); beam.addColorStop(1, 'rgba(6, 78, 110, 0)');
+          ctx.fillStyle = beam;
+          ctx.beginPath(); ctx.moveTo(bx - 20, 0); ctx.lineTo(bx + 20, 0);
+          ctx.lineTo(bx + Math.sin(ang + spread) * rLen, Math.cos(ang + spread) * rLen);
+          ctx.lineTo(bx + Math.sin(ang - spread) * rLen, Math.cos(ang - spread) * rLen);
+          ctx.closePath(); ctx.fill();
+        }
+        var slices = 22, drawW = W >= 1024 ? 92 : 76, drawH = W >= 1024 ? 54 : 46;
+        var srcStep = 128 / slices, dstStep = drawH / slices;
+        ctx.save(); ctx.globalCompositeOperation = 'screen';
+        for (var si = 0; si < slices; si++) {
+          var sy = si * srcStep, dy = ocMy - drawH * 0.5 + si * dstStep;
+          var wave = Math.sin(si * 0.58 + tSec * 1.95) * 4.8 + Math.cos(si * 1.12 - tSec * 1.45) * 2.4;
+          var wNow = drawW * (0.92 + 0.18 * Math.sin(si * 0.78 + tSec * 2.3));
+          var lum = 0.72 + 0.28 * Math.sin(si * 0.95 - tSec * 2.2);
+          ctx.globalAlpha = 0.26 * lum;
+          ctx.drawImage(SPRITES.ocMoonCyan, 0, sy, 128, srcStep + 0.6, OCEAN_MOON_X - wNow * 0.5 + wave + 2.8, dy, wNow, dstStep + 1.0);
+          ctx.globalAlpha = 0.88 * lum;
+          ctx.drawImage(SPRITES.ocMoon, 0, sy, 128, srcStep + 0.6, OCEAN_MOON_X - wNow * 0.5 + wave, dy, wNow, dstStep + 1.0);
+        }
+        for (var ci = 0; ci < 4; ci++) {
+          var cy = ocMy - 16 + ci * 10.5 + Math.sin(tSec * 1.6 + ci * 1.4) * 2.2;
+          var cw = (26 + (ci === 1 || ci === 2 ? 16 : 0)) + Math.sin(tSec * 2.1 + ci * 1.7) * 9;
+          var cx = OCEAN_MOON_X + Math.sin(tSec * 1.3 + ci * 2.1) * 8;
+          ctx.strokeStyle = 'rgba(240, 252, 255, ' + (0.34 - Math.abs(ci - 1.5) * 0.08).toFixed(3) + ')';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(cx - cw * 0.5, cy); ctx.quadraticCurveTo(cx, cy + Math.sin(tSec * 2.6 + ci) * 3.0, cx + cw * 0.5, cy); ctx.stroke();
+        }
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.24)'; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (var sx = 0; sx <= W; sx += 28) {
+          var wsy = 14 + Math.sin(sx * 0.018 + now * 0.0012) * 5 + Math.cos(sx * 0.032 - now * 0.0009) * 3;
+          if (sx === 0) ctx.moveTo(sx, wsy); else ctx.lineTo(sx, wsy);
+        }
+        ctx.stroke();
+        for (var ca = 0; ca < 4; ca++) {
+          var ccy = ocMy + 28 + ca * 12;
+          var ccw = (44 - ca * 7) + Math.sin(now * 0.0014 + ca * 1.5) * 14;
+          var ccx = OCEAN_MOON_X + Math.cos(now * 0.0011 + ca * 1.2) * 12;
+          ctx.strokeStyle = 'rgba(186, 230, 253, ' + (0.16 - ca * 0.03).toFixed(3) + ')';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(ccx - ccw * 0.5, ccy); ctx.quadraticCurveTo(ccx, ccy + Math.sin(now * 0.002 + ca) * 2.6, ccx + ccw * 0.5, ccy); ctx.stroke();
+        }
+        for (var ki = 0; ki < KELP_STEMS.length; ki++) {
+          var ks = KELP_STEMS[ki], sw = Math.sin(now * 0.0008 + ks.phase) * ks.amp;
+          ctx.strokeStyle = 'rgba(6, 36, 50, 0.72)'; ctx.lineWidth = ks.lw;
+          ctx.beginPath(); ctx.moveTo(ks.kx, H + 4);
+          ctx.bezierCurveTo(ks.kx + sw, H - ks.kh * 0.35, ks.kx - sw * 0.7, H - ks.kh * 0.72, ks.kx + sw * 0.5, H - ks.kh);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(12, 62, 78, 0.45)';
+          for (var lf = 1; lf <= 4; lf++) {
+            var ly = H - (ks.kh * lf) / 5, lx = ks.kx + sw * Math.sin(lf * 1.1) * 0.45, side = lf % 2 === 0 ? 1 : -1;
+            ctx.beginPath(); ctx.ellipse(lx + side * 8, ly, 8.5, 3, side * 0.38, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        BUBBLES.forEach(function(b) {
+          b.wob += dt * 1.9; b.y -= b.vy * dt; b.x += Math.sin(b.wob) * 9 * dt;
+          if (b.y < -12) b.y = H + 12;
+          ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(165,243,252,0.09)'; ctx.fill();
+          ctx.strokeStyle = 'rgba(165,243,252,0.48)'; ctx.lineWidth = 1.1; ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.68)';
+          ctx.beginPath(); ctx.arc(b.x - b.r * 0.34, b.y - b.r * 0.34, Math.max(0.6, b.r * 0.28), 0, Math.PI * 2); ctx.fill();
+        });
+        WISPS.forEach(function(w) {
+          w.timer += dt;
+          if (w.state === 'dormant') {
+            w.power = 0;
+            if (w.timer >= w.dur) { w.state = 'glow'; w.timer = 0; w.dur = rand(7.8, 11.2); w.x = rand(W * 0.16, W * 0.84); w.y = H + 75; w.vx = rand(-10, 10); w.vy = rand(-22, -14); }
+            return;
+          }
+          var u = Math.min(1, w.timer / w.dur);
+          var fade = u < 0.14 ? u / 0.14 : (u > 0.82 ? (1 - u) / 0.18 : 1);
+          w.phase += dt * 2.1;
+          w.power = fade * (0.86 + 0.14 * Math.sin(w.phase));
+          w.x += w.vx * dt + Math.sin(w.phase * 0.45) * 9 * dt;
+          w.y += w.vy * dt * (0.82 + 0.34 * Math.sin(w.phase));
+          var sz = w.r * 9.5;
+          ctx.globalAlpha = Math.min(1, w.power * 0.90);
+          ctx.drawImage(w.sprite, w.x - sz * 0.5, w.y - sz * 0.5, sz, sz);
+          ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(w.vx * 0.015);
+          var bw = w.r * (0.94 + 0.12 * Math.sin(w.phase)), bh = w.r * (0.68 - 0.09 * Math.sin(w.phase));
+          var bellG = ctx.createRadialGradient(0, -bh * 0.35, 2, 0, -bh * 0.15, bw);
+          bellG.addColorStop(0, 'hsla(' + w.hue + ',100%,92%,' + (0.54 * fade).toFixed(3) + ')');
+          bellG.addColorStop(0.45, 'hsla(' + w.hue + ',92%,72%,' + (0.28 * fade).toFixed(3) + ')');
+          bellG.addColorStop(1, 'hsla(' + w.hue + ',88%,56%,' + (0.06 * fade).toFixed(3) + ')');
+          ctx.beginPath(); ctx.moveTo(-bw, 0); ctx.bezierCurveTo(-bw, -bh * 1.18, bw, -bh * 1.18, bw, 0);
+          ctx.quadraticCurveTo(0, bh * 0.18, -bw, 0); ctx.closePath(); ctx.fillStyle = bellG; ctx.fill();
+          ctx.strokeStyle = 'hsla(' + w.hue + ',96%,88%,' + (0.62 * fade).toFixed(3) + ')'; ctx.lineWidth = 1.15; ctx.stroke();
+          ctx.strokeStyle = 'hsla(' + w.hue + ',95%,90%,' + (0.24 * fade).toFixed(3) + ')'; ctx.lineWidth = 0.8;
+          for (var rb = -2; rb <= 2; rb++) { ctx.beginPath(); ctx.moveTo(0, -bh * 0.72); ctx.quadraticCurveTo(rb * bw * 0.28, -bh * 0.36, rb * bw * 0.34, 0); ctx.stroke(); }
+          for (var t = -3; t <= 3; t++) {
+            var tx = t * (bw * 0.23), len = w.r * (t % 2 === 0 ? 2.4 : 1.75);
+            var s1 = Math.sin(w.phase + t * 0.8) * 11, s2 = Math.cos(w.phase * 0.8 + t * 1.1) * 13;
+            ctx.strokeStyle = 'hsla(' + w.hue + ',92%,82%,' + ((t % 2 === 0 ? 0.36 : 0.24) * fade).toFixed(3) + ')';
+            ctx.lineWidth = t === 0 ? 1.3 : 0.85;
+            ctx.beginPath(); ctx.moveTo(tx, 2); ctx.bezierCurveTo(tx + s1, len * 0.35, tx - s2, len * 0.7, tx + s1 * 0.6, len); ctx.stroke();
+          }
+          ctx.restore(); ctx.globalAlpha = 1;
+          if (w.power > 0.06) ACTIVE_LIGHTS.push({ x: w.x, y: w.y, hue: w.hue, power: w.power * 0.90, radius: 245 });
+          if (u >= 1 || w.y < -130) { w.state = 'dormant'; w.timer = 0; w.dur = rand(1.8, 4.2); }
+        });
+      } else if (THEME === 'nightsky') {
+        TWINKLERS.forEach(function(tw) {
+          tw.phase += dt * tw.speed;
+          ctx.globalAlpha = (0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(tw.phase), 2.1)) * 0.92;
+          ctx.drawImage(SPRITES.stStar, tw.rx * W - 9, tw.ry * H - 9, 18, 18);
+          ctx.globalAlpha = 1;
+        });
+        ctx.globalAlpha = 0.78 + 0.22 * Math.sin(now * 0.0022);
+        ctx.drawImage(SPRITES.stLantern, LH_POS.x - 14, LH_POS.y - 14, 28, 28);
+        ctx.globalAlpha = 1;
+        var seaY = H * 0.86;
+        for (var ry = 0; ry < 8; ry++) {
+          var y = seaY + 4 + ry * 6.5;
+          var ww = (26 - ry * 2) + Math.sin(now * 0.0018 + ry * 1.4) * 8;
+          ctx.fillStyle = 'rgba(226, 238, 255, ' + (0.18 - ry * 0.018).toFixed(3) + ')';
+          ctx.fillRect(SKY_MOON.x - ww * 0.5 + Math.sin(now * 0.0013 + ry) * 3, y, ww, 1.3);
+        }
+        if (SKY_EVENT && SKY_EVENT.kind === 'satellite') {
+          var su = (now - SKY_EVENT.t0) / SKY_EVENT.dur;
+          if (su < 1) {
+            var sx2 = SKY_EVENT.x0 + (SKY_EVENT.x1 - SKY_EVENT.x0) * su;
+            var sy2 = SKY_EVENT.y0 + (SKY_EVENT.y1 - SKY_EVENT.y0) * su;
+            var sEnv = su < 0.12 ? su / 0.12 : (su > 0.88 ? (1 - su) / 0.12 : 1);
+            var bx2 = sx2 - (SKY_EVENT.x1 - SKY_EVENT.x0) * 0.045, by2 = sy2 - (SKY_EVENT.y1 - SKY_EVENT.y0) * 0.045;
+            var sg = ctx.createLinearGradient(bx2, by2, sx2, sy2);
+            sg.addColorStop(0, 'rgba(203,213,225,0)'); sg.addColorStop(1, 'rgba(226,232,240,' + (0.22 * sEnv).toFixed(3) + ')');
+            ctx.strokeStyle = sg; ctx.lineWidth = 0.9;
+            ctx.beginPath(); ctx.moveTo(bx2, by2); ctx.lineTo(sx2, sy2); ctx.stroke();
+            ctx.globalAlpha = sEnv * 0.90; ctx.drawImage(SPRITES.stStar, sx2 - 8, sy2 - 8, 16, 16); ctx.globalAlpha = 1;
+            ACTIVE_LIGHTS.push({ x: sx2, y: sy2, hue: 210, power: sEnv * 0.30, radius: 130 });
+          }
+        }
+        if (!SKY_EVENT && now >= NEXT_SKY_EVENT) spawnSkyEvent();
+        if (SKY_EVENT) {
+          var evU = (now - SKY_EVENT.t0) / SKY_EVENT.dur;
+          if (evU >= 1) { SKY_EVENT = null; NEXT_SKY_EVENT = now + rand(3200, 6200); }
+          else if (SKY_EVENT.kind === 'meteor') {
+            var mmx = SKY_EVENT.x0 + SKY_EVENT.dx * evU, mmy = SKY_EVENT.y0 + SKY_EVENT.dy * evU;
+            var mtx = mmx - SKY_EVENT.dx * 0.26, mty = mmy - SKY_EVENT.dy * 0.26, mEnv = Math.sin(evU * Math.PI);
+            var tg = ctx.createLinearGradient(mtx, mty, mmx, mmy);
+            tg.addColorStop(0, 'rgba(186,230,253,0)'); tg.addColorStop(0.68, 'rgba(186,230,253,' + (0.45 * mEnv).toFixed(3) + ')');
+            tg.addColorStop(1, 'rgba(255,255,255,' + (0.95 * mEnv).toFixed(3) + ')');
+            ctx.strokeStyle = tg; ctx.lineWidth = 1.65;
+            ctx.beginPath(); ctx.moveTo(mtx, mty); ctx.lineTo(mmx, mmy); ctx.stroke();
+            ctx.globalAlpha = mEnv; ctx.drawImage(SPRITES.stStar, mmx - 13, mmy - 13, 26, 26); ctx.globalAlpha = 1;
+            ACTIVE_LIGHTS.push({ x: mmx, y: mmy, hue: 204, power: mEnv * 0.88, radius: 220 });
+          } else if (SKY_EVENT.kind === 'plane') {
+            var px = SKY_EVENT.x0 + (SKY_EVENT.x1 - SKY_EVENT.x0) * evU, py = SKY_EVENT.y0 + (SKY_EVENT.y1 - SKY_EVENT.y0) * evU;
+            var pEnv = evU < 0.08 ? evU / 0.08 : (evU > 0.92 ? (1 - evU) / 0.08 : 1);
+            var strobe = Math.sin(now * 0.0065) > 0.82 ? 1 : 0, dir = SKY_EVENT.x1 > SKY_EVENT.x0 ? 1 : -1;
+            var ct = ctx.createLinearGradient(px - dir * 82, py, px, py);
+            ct.addColorStop(0, 'rgba(226,232,240,0)'); ct.addColorStop(1, 'rgba(226,232,240,' + (0.18 * pEnv).toFixed(3) + ')');
+            ctx.strokeStyle = ct; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(px - dir * 82, py + 0.5); ctx.lineTo(px, py); ctx.stroke();
+            ctx.globalAlpha = pEnv * 0.92; ctx.drawImage(SPRITES.stStar, px - 8, py - 8, 16, 16);
+            ctx.drawImage(SPRITES.stPlaneGreen, px + dir * 3 - 7, py - 8, 14, 14);
+            if (strobe) ctx.drawImage(SPRITES.stPlaneRed, px - dir * 3 - 11, py - 11, 22, 22);
+            ctx.globalAlpha = 1;
+            ACTIVE_LIGHTS.push({ x: px, y: py, hue: strobe ? 356 : 48, power: pEnv * (strobe ? 0.52 : 0.36), radius: 170 });
+          } else if (SKY_EVENT.kind === 'lighthouse') {
+            var lang = -0.62 + evU * 0.52, lEnv = Math.sin(evU * Math.PI), lLen = Math.max(W, H) * 0.92;
+            var ox = LH_POS.x, oy = LH_POS.y, ex = ox + Math.cos(lang) * lLen, ey = oy + Math.sin(lang) * lLen;
+            var lBeam = ctx.createLinearGradient(ox, oy, ex, ey);
+            lBeam.addColorStop(0, 'rgba(255,252,220,' + (0.36 * lEnv).toFixed(3) + ')');
+            lBeam.addColorStop(0.28, 'rgba(254,240,138,' + (0.14 * lEnv).toFixed(3) + ')');
+            lBeam.addColorStop(0.75, 'rgba(253,224,71,' + (0.03 * lEnv).toFixed(3) + ')');
+            lBeam.addColorStop(1, 'rgba(253,224,71,0)');
+            ctx.fillStyle = lBeam; ctx.beginPath(); ctx.moveTo(ox, oy - 1.2);
+            ctx.lineTo(ox + Math.cos(lang - 0.055) * lLen, oy + Math.sin(lang - 0.055) * lLen);
+            ctx.lineTo(ox + Math.cos(lang + 0.055) * lLen, oy + Math.sin(lang + 0.055) * lLen);
+            ctx.lineTo(ox, oy + 1.2); ctx.closePath(); ctx.fill();
+            ctx.globalAlpha = 0.55 + lEnv * 0.45; ctx.drawImage(SPRITES.stLantern, ox - 24, oy - 24, 48, 48); ctx.globalAlpha = 1;
+            ACTIVE_LIGHTS.push({ x: ox + Math.cos(lang) * W * 0.34, y: oy + Math.sin(lang) * W * 0.34, hue: 48, power: lEnv * 0.72, radius: 290 });
+            ACTIVE_LIGHTS.push({ x: ox + Math.cos(lang) * W * 0.66, y: oy + Math.sin(lang) * W * 0.66, hue: 46, power: lEnv * 0.42, radius: 270 });
+          }
+        }
+      }
+      updateDomDirty(now);
+    }
+
+    window.setEnvTheme = function(t) {
+      if (!THEME_META[t]) return;
+      THEME = t;
+      try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+      syncThemeUi();
+      rebuildBgCache();
+      CACHE_AT = 0;
+      window.closeThemePopover();
+    };
+    window.closeThemePopover = function() {
+      var pop = document.getElementById('env-theme-popover');
+      var btn = document.getElementById('btn-theme-switcher');
+      if (pop) pop.classList.remove('open');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    };
+    window.toggleThemePopover = function(ev) {
+      if (ev) ev.stopPropagation();
+      var pop = document.getElementById('env-theme-popover');
+      var btn = document.getElementById('btn-theme-switcher');
+      if (!pop || !btn) return;
+      var willOpen = !pop.classList.contains('open');
+      if (!willOpen) { window.closeThemePopover(); return; }
+      var r = btn.getBoundingClientRect();
+      if (window.innerWidth > 440) {
+        pop.style.top = (r.bottom + 8) + 'px';
+        pop.style.left = Math.max(12, Math.min(window.innerWidth - 260, r.left)) + 'px';
+      } else {
+        pop.style.top = (r.bottom + 8) + 'px';
+        pop.style.left = '';
+      }
+      pop.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+    };
+    document.addEventListener('click', function(e) {
+      var pop = document.getElementById('env-theme-popover');
+      if (pop && pop.classList.contains('open') && !pop.contains(e.target) && !(e.target.closest && e.target.closest('#btn-theme-switcher'))) {
+        window.closeThemePopover();
+      }
+    });
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' || e.key === 'Esc') window.closeThemePopover();
+    });
+
+    // Hook tab switches / PIN unlock / modal updates directly into ambient cache refresh
+    window.triggerUnifiedGlassFlare = function() { ensureEnvLayers(); CACHE_AT = 0; };
+
+    ensureEnvLayers();
+    requestAnimationFrame(frame);
+  })();
 
   
 </script>
