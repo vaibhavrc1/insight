@@ -7301,7 +7301,7 @@ function observeRevealItems() {
         var sw = bgCtx.createRadialGradient(OCEAN_MOON_X, -14, 0, OCEAN_MOON_X, 26, W * 0.56);
         sw.addColorStop(0, 'rgba(186, 230, 253, 0.42)'); sw.addColorStop(0.28, 'rgba(56, 189, 248, 0.20)');
         sw.addColorStop(0.62, 'rgba(14, 116, 144, 0.06)'); sw.addColorStop(1, 'rgba(0,0,0,0)');
-        bgCtx.fillStyle = sw; bgCtx.fillRect(0, 0, W, H * 0.62);
+        bgCtx.fillStyle = sw; bgCtx.fillRect(0, 0, W, H);
         bgCtx.fillStyle = 'rgba(2, 10, 18, 0.84)';
         bgCtx.beginPath(); bgCtx.moveTo(0, H);
         bgCtx.quadraticCurveTo(W * 0.16, H * 0.86, W * 0.34, H * 0.96);
@@ -7341,7 +7341,7 @@ function observeRevealItems() {
         var seaY = H * 0.86;
         var hzGlow = bgCtx.createRadialGradient(W * 0.52, seaY, 0, W * 0.52, seaY, W * 0.55);
         hzGlow.addColorStop(0, 'rgba(64, 108, 168, 0.20)'); hzGlow.addColorStop(1, 'rgba(0,0,0,0)');
-        bgCtx.fillStyle = hzGlow; bgCtx.fillRect(0, seaY - 120, W, 140);
+        bgCtx.fillStyle = hzGlow; bgCtx.fillRect(0, 0, W, seaY + 20);
         var seaGrad = bgCtx.createLinearGradient(0, seaY, 0, H);
         seaGrad.addColorStop(0, '#071528'); seaGrad.addColorStop(1, '#02070f');
         bgCtx.fillStyle = seaGrad; bgCtx.fillRect(0, seaY, W, H - seaY);
@@ -7634,7 +7634,7 @@ function observeRevealItems() {
           var mx = W * (0.28 + mi * 0.44) + Math.sin(now * 0.00018 + mi * 2.4) * 90;
           var mg = ctx.createRadialGradient(mx, H * 0.88, 0, mx, H * 0.88, W * 0.34);
           mg.addColorStop(0, 'rgba(134, 212, 182, 0.07)'); mg.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = mg; ctx.fillRect(0, H * 0.68, W, H * 0.32);
+          ctx.fillStyle = mg; ctx.fillRect(0, 0, W, H);
         }
         for (var t1 = 0; t1 < 4; t1++) {
           var tw = TWINKLERS[t1];
