@@ -357,7 +357,8 @@ function validateRecordPayload_(p) {
     clean[k] = Number(n.toFixed(2));
   }
   clean.cc_bill_provided = Boolean(p.cc_bill_provided);
-  var rawCc = Number(p.cc_bill);
+  var rawCcStr = String(p.cc_bill === undefined || p.cc_bill === null ? "" : p.cc_bill).replace(/[,₹\s]/g, "");
+  var rawCc = rawCcStr === "" ? 0 : Number(rawCcStr);
   clean.cc_bill = (isFinite(rawCc) && rawCc >= 0) ? Math.round(rawCc) : 0;
   clean.cc_paid = p.cc_paid !== false;
   clean.cc_funded_from = p.cc_funded_from === "sbi_sav" ? "sbi_sav" : "hdfc_sav";
@@ -450,13 +451,126 @@ function getLoans_() {
   return JSON.parse(JSON.stringify(DEFAULT_LOANS_SEED));
 }
 
-function getCcBills_() {
+function readCcBillsFromSheet_(ss) {
+  var out = {};
+  try {
+    if (!ss) return out;
+    var sh = ss.getSheetByName("CC_Bills");
+    if (!sh) return out;
+    var lastRow = sh.getLastRow();
+    if (lastRow < 2) return out;
+    var vals = sh.getRange(2, 1, lastRow - 1, 6).getValues();
+    for (var i = 0; i < vals.length; i++) {
+      var row = vals[i];
+      var mRaw = row[0];
+      var ym = "";
+      if (typeof mRaw === "string" && /^\d{4}-(0[1-9]|1[0-2])/.test(mRaw.trim())) {
+        ym = mRaw.trim().substring(0, 7);
+      } else {
+        var dp = parseIsoDateParts_(mRaw);
+        if (dp && dp.ym) ym = dp.ym;
+      }
+      if (!ym) continue;
+      var amt = Number(String(row[2] === undefined || row[2] === null ? "" : row[2]).replace(/[,₹\s]/g, ""));
+      if (!isFinite(amt) || amt <= 0) continue;
+      var statusStr = String(row[3] || "");
+      var acctStr = String(row[4] || "");
+      out[ym] = {
+        amount: Math.round(amt),
+        paid: !/deduct|unpaid|not paid/i.test(statusStr),
+        fundedFrom: /sbi/i.test(acctStr) ? "sbi_sav" : "hdfc_sav",
+        cardName: sanitizeSheetText_(row[1] || "Credit Card", 100),
+        updatedAt: String(row[5] || "")
+      };
+    }
+  } catch (e) {
+    Logger.log("Notice: readCcBillsFromSheet_: " + e);
+  }
+  return out;
+}
+
+function syncCcBillsSheet_(ss, ccBills) {
+  if (!ss) return;
+  var sh = ss.getSheetByName("CC_Bills");
+  if (!sh) {
+    sh = ss.insertSheet("CC_Bills");
+  }
+  var headers = [["Month", "Card", "Bill Amount (₹)", "Status", "Funding Account", "Updated At"]];
+  sh.getRange(1, 1, 1, 6).setValues(headers)
+    .setBackground("#0F172A")
+    .setFontColor("#38BDF8")
+    .setFontWeight("bold")
+    .setFontFamily("Google Sans")
+    .setFontSize(10)
+    .setHorizontalAlignment("center");
+  try { sh.setFrozenRows(1); } catch (e) {}
+  try { sh.setRowHeight(1, 28); } catch (e) {}
+  try {
+    sh.setColumnWidth(1, 100);
+    sh.setColumnWidth(2, 230);
+    sh.setColumnWidth(3, 140);
+    sh.setColumnWidth(4, 175);
+    sh.setColumnWidth(5, 140);
+    sh.setColumnWidth(6, 150);
+  } catch (e) {}
+
+  var keys = [];
+  for (var ym in (ccBills || {})) {
+    if (ccBills.hasOwnProperty(ym) && /^\d{4}-(0[1-9]|1[0-2])$/.test(ym) && ccBills[ym] && Number(ccBills[ym].amount) > 0) {
+      keys.push(ym);
+    }
+  }
+  keys.sort();
+
+  var oldLastRow = sh.getLastRow();
+  if (oldLastRow >= 2) {
+    try { sh.getRange(2, 1, oldLastRow - 1, 6).clearContent(); } catch (e) {}
+  }
+  if (!keys.length) return;
+
+  var nowStamp = "";
+  try { nowStamp = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm"); } catch (e) { nowStamp = new Date().toISOString().slice(0, 16).replace("T", " "); }
+
+  var rows = [];
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    var b = ccBills[k];
+    var isPaid = b.paid !== false;
+    rows.push([
+      k,
+      sanitizeSheetText_(b.cardName || "Credit Card", 100),
+      Math.round(Number(b.amount) || 0),
+      isPaid ? "Already Paid" : "Deducted from Savings",
+      b.fundedFrom === "sbi_sav" ? "SBI Savings" : "HDFC Savings",
+      b.updatedAt || nowStamp
+    ]);
+  }
+  sh.getRange(2, 1, rows.length, 6).setValues(rows);
+  for (var rIdx = 0; rIdx < rows.length; rIdx++) {
+    var rr = rIdx + 2;
+    var bg = (rr % 2 === 0) ? "#0F172A" : "#141E33";
+    var rowPaid = rows[rIdx][3] === "Already Paid";
+    try {
+      sh.getRange(rr, 1, 1, 6).setBackground(bg).setFontFamily("Google Sans").setFontSize(9).setFontColor("#CBD5E1");
+      sh.getRange(rr, 1).setNumberFormat("@").setHorizontalAlignment("center").setFontWeight("bold");
+      sh.getRange(rr, 2).setHorizontalAlignment("left");
+      sh.getRange(rr, 3).setNumberFormat('[$\\u20B9]#,##0').setHorizontalAlignment("right").setFontWeight("bold").setFontColor("#38BDF8");
+      sh.getRange(rr, 4).setHorizontalAlignment("center").setFontWeight("bold").setFontColor(rowPaid ? "#34D399" : "#FBBF24");
+      sh.getRange(rr, 5).setHorizontalAlignment("center");
+      sh.getRange(rr, 6).setNumberFormat("@").setHorizontalAlignment("center").setFontColor("#94A3B8");
+      sh.setRowHeight(rr, 25);
+    } catch (e) {}
+  }
+}
+
+function getCcBills_(optSs) {
+  var clean = {};
+  var hasAny = false;
   try {
     var raw = PropertiesService.getScriptProperties().getProperty("USER_CC_BILLS_V1");
     if (raw) {
       var parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
-        var clean = {};
         for (var ym in parsed) {
           if (parsed.hasOwnProperty(ym) && /^\d{4}-(0[1-9]|1[0-2])$/.test(ym) && parsed[ym]) {
             var amt = Number(parsed[ym].amount);
@@ -465,16 +579,27 @@ function getCcBills_() {
                 amount: Math.round(amt),
                 paid: parsed[ym].paid !== false,
                 fundedFrom: parsed[ym].fundedFrom === "sbi_sav" ? "sbi_sav" : "hdfc_sav",
-                cardName: String(parsed[ym].cardName || "Credit Card").substring(0, 100)
+                cardName: sanitizeSheetText_(parsed[ym].cardName || "Credit Card", 100),
+                updatedAt: String(parsed[ym].updatedAt || "")
               };
+              hasAny = true;
             }
           }
         }
-        return clean;
       }
     }
   } catch (e) {}
-  return {};
+  if (!hasAny) {
+    try {
+      var ssFallback = optSs || SpreadsheetApp.getActiveSpreadsheet();
+      var fromSheet = readCcBillsFromSheet_(ssFallback);
+      if (Object.keys(fromSheet).length > 0) {
+        try { PropertiesService.getScriptProperties().setProperty("USER_CC_BILLS_V1", JSON.stringify(fromSheet)); } catch (e) {}
+        return fromSheet;
+      }
+    } catch (e) {}
+  }
+  return clean;
 }
 
 function getLoanHistory_() {
@@ -983,6 +1108,15 @@ function buildPortfolioData_() {
   }
   var avgRecentMonthly = recentCount > 0 ? Math.round(recentSum / recentCount) : 65000;
 
+  var ccBills = getCcBills_(ss);
+  try {
+    if (!ss.getSheetByName("CC_Bills") && Object.keys(ccBills).length > 0) {
+      syncCcBillsSheet_(ss, ccBills);
+    }
+  } catch (ccMigErr) {
+    Logger.log("Notice: CC_Bills sheet auto-sync: " + ccMigErr);
+  }
+
   return {
     records: records,
     latest: latest,
@@ -991,7 +1125,7 @@ function buildPortfolioData_() {
     loans: loans,
     loanHistory: loanHistory,
     loanSummary: loanSummary,
-    ccBills: getCcBills_(),
+    ccBills: ccBills,
     summary: {
       netWorth: nw,
       trueNet: Number((nw - loanSummary.debt).toFixed(2)),
@@ -1096,11 +1230,13 @@ function saveRecord(p, token) {
       Logger.log("Notice: Market benchmark sync: " + benchErr);
     }
 
-    // Persist monthly Credit Card bill log (both "already paid" and "deducted from savings")
+    // Persist monthly Credit Card bill log to BOTH Script Property AND visible CC_Bills Google Sheet tab
     if (clean.cc_bill_provided) {
       try {
         var ccYm = clean.month.substring(0, 7);
-        var ccBills = getCcBills_();
+        var ccBills = getCcBills_(ss);
+        var nowStamp = "";
+        try { nowStamp = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm"); } catch (e) { nowStamp = new Date().toISOString().slice(0, 16).replace("T", " "); }
         if (clean.cc_bill > 0) {
           var prevCc = ccBills[ccYm];
           var paidFlag = clean.cc_already_deducted && prevCc ? prevCc.paid : clean.cc_paid;
@@ -1108,12 +1244,14 @@ function saveRecord(p, token) {
             amount: clean.cc_bill,
             paid: paidFlag,
             fundedFrom: clean.cc_funded_from,
-            cardName: clean.cc_card_name
+            cardName: clean.cc_card_name,
+            updatedAt: nowStamp
           };
         } else {
           delete ccBills[ccYm];
         }
         PropertiesService.getScriptProperties().setProperty("USER_CC_BILLS_V1", JSON.stringify(ccBills));
+        syncCcBillsSheet_(ss, ccBills);
       } catch (ccErr) {
         Logger.log("Notice: CC bill log save: " + ccErr);
       }
@@ -1165,6 +1303,17 @@ function deleteRecord(monthIso, token) {
     }
 
     recalculateAllChangeFormulas(sheet);
+    try {
+      var delYm = targetIso.substring(0, 7);
+      var ccAfterDel = getCcBills_(ss);
+      if (ccAfterDel && ccAfterDel[delYm]) {
+        delete ccAfterDel[delYm];
+        PropertiesService.getScriptProperties().setProperty("USER_CC_BILLS_V1", JSON.stringify(ccAfterDel));
+        syncCcBillsSheet_(ss, ccAfterDel);
+      }
+    } catch (ccDelErr) {
+      Logger.log("Notice: CC bill delete sync: " + ccDelErr);
+    }
     SpreadsheetApp.flush();
     return buildPortfolioData_();
   } finally {
