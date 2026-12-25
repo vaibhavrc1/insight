@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Insight — Personal Wealth & Portfolio Analytics</title>
-  <meta name="theme-color" content="#030509">
+  <title>Insight — Personal Wealth &amp; Portfolio Analytics</title>
+  <meta name="theme-color" content="#07121a">
   <meta name="color-scheme" content="dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,129 +14,231 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #030509;
+      width: 100%; height: 100%; overflow: hidden;
+      background-color: #030710;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       color: #F8FAFC;
     }
-    #app-frame {
-      width: 100%;
-      height: 100%;
-      border: 0;
-      display: block;
-      position: absolute;
-      inset: 0;
-      background-color: #030509;
-      z-index: 10;
+    /* Per-theme palette tokens (persisted in localStorage, synced via postMessage) */
+    body[data-env-theme="firefly"] {
+      --sp-bg: radial-gradient(ellipse 100% 72% at 50% 100%, #0a1f1b 0%, #061016 54%, #02050c 100%);
+      --sp-accent: #6EE7B7; --sp-accent-2: #14B8A6; --sp-glow: rgba(16, 185, 129, 0.36);
+      --sp-border: rgba(52, 211, 153, 0.44); --sp-meta: #07121a;
     }
-    /* Ambient Splash Screen while iframe loads */
+    body[data-env-theme="ocean"] {
+      --sp-bg: radial-gradient(ellipse 110% 76% at 50% 0%, #082c44 0%, #041526 54%, #02070f 100%);
+      --sp-accent: #7DD3FC; --sp-accent-2: #06B6D4; --sp-glow: rgba(14, 165, 233, 0.38);
+      --sp-border: rgba(56, 189, 248, 0.46); --sp-meta: #051d30;
+    }
+    body[data-env-theme="nightsky"] {
+      --sp-bg: radial-gradient(ellipse 110% 72% at 50% 0%, #101936 0%, #060b19 54%, #02050b 100%);
+      --sp-accent: #C7D2FE; --sp-accent-2: #6366F1; --sp-glow: rgba(129, 140, 248, 0.38);
+      --sp-border: rgba(165, 180, 252, 0.46); --sp-meta: #050d1c;
+    }
+
+    #app-frame {
+      width: 100%; height: 100%; border: 0; display: block;
+      position: absolute; inset: 0; background-color: #02050c; z-index: 10;
+    }
+
+    /* Seamless Theme-Matched Ambient Launch Splash */
     #splash {
-      position: fixed;
-      inset: 0;
-      z-index: 20;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at 50% 30%, rgba(14, 165, 233, 0.15), rgba(3, 5, 9, 0.98) 70%), #030509;
-      transition: opacity 0.4s ease, visibility 0.4s ease;
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: var(--sp-bg);
+      transition: opacity 0.78s cubic-bezier(0.22, 1, 0.36, 1), transform 0.78s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.78s ease;
+      overflow: hidden;
     }
     #splash.hidden {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
+      opacity: 0; transform: scale(1.032); visibility: hidden; pointer-events: none;
     }
+
+    /* Delicate ambient atmosphere layer */
+    .sp-atmo {
+      position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+      animation: spAtmoBloom 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes spAtmoBloom {
+      from { opacity: 0.1; transform: scale(1.02); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .sp-stars {
+      position: absolute; inset: 0; opacity: 0.75;
+      background-image:
+        radial-gradient(1.1px 1.1px at 14% 18%, #fff, transparent),
+        radial-gradient(0.9px 0.9px at 26% 11%, #dbeafe, transparent),
+        radial-gradient(1.2px 1.2px at 42% 24%, #fef9c3, transparent),
+        radial-gradient(0.8px 0.8px at 63% 14%, #fff, transparent),
+        radial-gradient(1.0px 1.0px at 78% 22%, #e0f2fe, transparent),
+        radial-gradient(0.9px 0.9px at 88% 36%, #fff, transparent),
+        radial-gradient(0.8px 0.8px at 19% 46%, #dbeafe, transparent),
+        radial-gradient(1.1px 1.1px at 72% 48%, #fff, transparent),
+        radial-gradient(0.9px 0.9px at 34% 62%, #e0f2fe, transparent),
+        radial-gradient(0.8px 0.8px at 84% 68%, #fef3c7, transparent);
+      animation: spStarTwinkle 4.5s ease-in-out infinite alternate;
+    }
+    @keyframes spStarTwinkle {
+      0% { opacity: 0.45; }
+      100% { opacity: 0.88; }
+    }
+    body[data-env-theme="ocean"] .sp-stars { display: none; }
+
+    /* Theme celestial cue (zero shadow discs!) */
+    .sp-celestial { position: absolute; pointer-events: none; }
+    body[data-env-theme="firefly"] .sp-celestial {
+      top: 12%; right: 16%; width: 32px; height: 32px; border-radius: 50%;
+      box-shadow: 7px 5px 0 0 #FFF8DC;
+      filter: drop-shadow(0 0 12px rgba(254, 240, 138, 0.55));
+      transform: rotate(-16deg);
+    }
+    body[data-env-theme="ocean"] .sp-celestial {
+      top: -12%; left: 50%; transform: translateX(-50%);
+      width: 140vw; height: 70vh;
+      background:
+        conic-gradient(from 168deg at 50% 0%, transparent 0deg, rgba(125,211,252,0.12) 10deg, transparent 22deg, rgba(186,230,253,0.14) 30deg, transparent 42deg, rgba(56,189,248,0.09) 52deg, transparent 62deg);
+      filter: blur(6px);
+      animation: spRaysSway 7s ease-in-out infinite alternate;
+    }
+    @keyframes spRaysSway {
+      0% { transform: translateX(-52%) rotate(-2deg); opacity: 0.7; }
+      100% { transform: translateX(-48%) rotate(2deg); opacity: 1; }
+    }
+    body[data-env-theme="nightsky"] .sp-celestial {
+      top: 12%; right: 16%; width: 34px; height: 34px; border-radius: 50%;
+      background: radial-gradient(circle at 38% 36%, #FFFFFF 0%, #E8F0FF 65%, #CBD9F2 100%);
+      box-shadow: 0 0 28px 6px rgba(199, 210, 254, 0.32), 0 0 70px 18px rgba(129, 140, 248, 0.14);
+    }
+
+    /* Subtle drifting ambient fireflies/bubbles */
+    .sp-mote {
+      position: absolute; border-radius: 50%; pointer-events: none;
+      opacity: 0; animation: spMoteFloat 5.6s ease-in-out infinite;
+    }
+    body[data-env-theme="firefly"] .sp-mote {
+      width: 5px; height: 5px; background: #FEF08A;
+      box-shadow: 0 0 14px 4px rgba(253, 224, 71, 0.45);
+    }
+    body[data-env-theme="ocean"] .sp-mote {
+      width: 7px; height: 7px; background: rgba(165, 243, 252, 0.14);
+      border: 1px solid rgba(165, 243, 252, 0.45);
+    }
+    body[data-env-theme="nightsky"] .sp-mote {
+      width: 3px; height: 3px; background: #E0E7FF;
+      box-shadow: 0 0 10px 2px rgba(165, 180, 252, 0.55);
+    }
+    @keyframes spMoteFloat {
+      0% { opacity: 0; transform: translate3d(0, 12px, 0); }
+      28% { opacity: 0.78; }
+      72% { opacity: 0.58; }
+      100% { opacity: 0; transform: translate3d(16px, -32px, 0); }
+    }
+
+    /* Center Emblem Card Content */
+    .sp-center {
+      position: relative; z-index: 2; display: flex; flex-direction: column;
+      align-items: center; text-align: center;
+      animation: spCenterIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes spCenterIn {
+      from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.97); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    .orb-wrap {
+      position: relative; width: 84px; height: 84px; margin-bottom: 20px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .orb-orbit {
+      position: absolute; inset: 0; border-radius: 50%;
+      border: 1.5px solid transparent;
+      border-top-color: var(--sp-accent);
+      border-right-color: var(--sp-accent-2);
+      opacity: 0.8;
+      animation: spSpin 2.6s linear infinite;
+    }
+    @keyframes spSpin { to { transform: rotate(360deg); } }
     .orb-ring {
-      width: 68px;
-      height: 68px;
-      border-radius: 22px;
-      background: rgba(8, 14, 28, 0.85);
-      border: 1.5px solid rgba(56, 189, 248, 0.4);
-      box-shadow: 0 0 32px rgba(56, 189, 248, 0.35);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 18px;
-      animation: pulseGlow 2.4s ease-in-out infinite alternate;
+      width: 62px; height: 62px; border-radius: 20px;
+      background: rgba(12, 20, 28, 0.58);
+      border: 1px solid var(--sp-border);
+      border-top-color: rgba(255, 255, 255, 0.38);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 28px -4px var(--sp-glow), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      display: flex; align-items: center; justify-content: center;
+      animation: spPulse 2.8s ease-in-out infinite alternate;
     }
-    @keyframes pulseGlow {
-      0% { transform: scale(0.96); box-shadow: 0 0 20px rgba(56, 189, 248, 0.25); }
-      100% { transform: scale(1.04); box-shadow: 0 0 36px rgba(56, 189, 248, 0.5); }
+    @keyframes spPulse {
+      0% { transform: scale(0.97); }
+      100% { transform: scale(1.03); }
     }
     .app-title {
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: -0.5px;
-      color: #FFFFFF;
-      margin-bottom: 6px;
+      font-size: 21px; font-weight: 800; letter-spacing: 0.6px; color: #FFFFFF; margin-bottom: 6px;
     }
     .app-subtitle {
-      font-size: 13px;
-      color: #94A3B8;
-      font-weight: 500;
-      margin-bottom: 24px;
-      text-align: center;
-      padding: 0 24px;
+      font-size: 12.5px; color: rgba(203, 213, 225, 0.78); font-weight: 500;
+      margin-bottom: 22px; text-align: center; padding: 0 24px;
     }
     .shimmer-bar {
-      width: 140px;
-      height: 3px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      overflow: hidden;
-      position: relative;
+      width: 148px; height: 3px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08); overflow: hidden; position: relative;
     }
     .shimmer-bar::after {
-      content: "";
-      position: absolute;
-      top: 0; left: 0; bottom: 0; width: 45%;
-      background: linear-gradient(90deg, transparent, #38BDF8, transparent);
-      animation: shimmerMove 1.4s infinite ease-in-out;
+      content: ""; position: absolute; top: 0; left: 0; bottom: 0; width: 48%;
+      background: linear-gradient(90deg, transparent, var(--sp-accent), transparent);
+      animation: shimmerMove 1.55s infinite ease-in-out;
     }
     @keyframes shimmerMove {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(260%); }
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(250%); }
     }
     #retry-btn {
-      display: none;
-      margin-top: 16px;
-      padding: 10px 22px;
-      border-radius: 999px;
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      background: rgba(14, 165, 233, 0.2);
-      color: #FFFFFF;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
+      display: none; margin-top: 16px; padding: 10px 22px; border-radius: 999px;
+      border: 1px solid var(--sp-border); background: rgba(255, 255, 255, 0.08);
+      color: #FFFFFF; font-size: 13px; font-weight: 700; cursor: pointer;
     }
-    #retry-btn:hover {
-      background: rgba(14, 165, 233, 0.35);
-    }
+    #retry-btn:hover { background: rgba(255, 255, 255, 0.14); }
   </style>
 </head>
-<body>
-  <!-- Splash stage -->
+<body data-env-theme="firefly">
+  <script>
+    (function() {
+      var metas = { firefly: '#07121a', ocean: '#051d30', nightsky: '#050d1c' };
+      try {
+        var t = localStorage.getItem('insight_env_theme');
+        if (t && metas[t]) {
+          document.body.setAttribute('data-env-theme', t);
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', metas[t]);
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Theme-Matched Ambient Launch Splash -->
   <div id="splash">
-    <div class="orb-ring">
-      <svg width="32" height="32" viewBox="0 0 44 44" fill="none">
-        <circle cx="20" cy="20" r="14.5" fill="rgba(8, 14, 28, 0.95)" stroke="#38BDF8" stroke-width="2.5" />
-        <path d="M30.5 30.5 L40 40" stroke="#38BDF8" stroke-width="3.6" stroke-linecap="round" />
-        <path d="M9 25 L14 17 L18 24 L24 13 L31 7" stroke="#34D399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
+    <div class="sp-atmo" aria-hidden="true">
+      <div class="sp-stars"></div>
+      <div class="sp-celestial"></div>
+      <span class="sp-mote" style="left:22%;top:64%;animation-delay:0.4s;"></span>
+      <span class="sp-mote" style="left:74%;top:70%;animation-delay:1.8s;"></span>
+      <span class="sp-mote" style="left:48%;top:78%;animation-delay:3.1s;"></span>
     </div>
-    <div class="app-title">Insight</div>
-    <div class="app-subtitle" id="splash-subtitle">Connecting to Google Cloud...</div>
-    <div class="shimmer-bar" id="shimmer-bar"></div>
-    <button type="button" id="retry-btn" onclick="retryLoad()">Retry Connection</button>
+    <div class="sp-center">
+      <div class="orb-wrap">
+        <div class="orb-orbit"></div>
+        <div class="orb-ring">
+          <svg width="28" height="28" viewBox="0 0 44 44" fill="none">
+            <circle cx="20" cy="20" r="14.5" fill="rgba(8, 14, 24, 0.92)" stroke="var(--sp-accent)" stroke-width="2.5" />
+            <path d="M30.5 30.5 L40 40" stroke="var(--sp-accent)" stroke-width="3.6" stroke-linecap="round" />
+            <path d="M9 25 L14 17 L18 24 L24 13 L31 7" stroke="var(--sp-accent-2)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+      </div>
+      <div class="app-title">Insight</div>
+      <div class="app-subtitle" id="splash-subtitle">Opening your sanctuary...</div>
+      <div class="shimmer-bar" id="shimmer-bar"></div>
+      <button type="button" id="retry-btn" onclick="retryLoad()">Retry Connection</button>
+    </div>
   </div>
 
   <!-- Live Cloud Backend Web App (Google Apps Script) -->
@@ -148,12 +250,26 @@
 
   <script>
     var frameLoaded = false;
+    var THEME_METAS = { firefly: '#07121a', ocean: '#051d30', nightsky: '#050d1c' };
+
+    window.addEventListener('message', function(e) {
+      if (!e || !e.data || e.data.type !== 'insight_theme') return;
+      try {
+        var host = new URL(e.origin).hostname;
+        if (host !== 'script.google.com' && !host.endsWith('.googleusercontent.com')) return;
+      } catch (err) { return; }
+      var t = e.data.theme;
+      if (!THEME_METAS[t]) return;
+      try { localStorage.setItem('insight_env_theme', t); } catch (err) {}
+      document.body.setAttribute('data-env-theme', t);
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', THEME_METAS[t]);
+    });
 
     function hideSplash() {
       var splash = document.getElementById('splash');
       if (splash) splash.classList.add('hidden');
     }
-
     function showOfflineState(msg) {
       var sub = document.getElementById('splash-subtitle');
       var bar = document.getElementById('shimmer-bar');
@@ -162,12 +278,10 @@
       if (bar) bar.style.display = 'none';
       if (btn) btn.style.display = 'inline-block';
     }
-
     function onFrameLoaded() {
       frameLoaded = true;
-      setTimeout(hideSplash, 450);
+      setTimeout(hideSplash, 520);
     }
-
     function retryLoad() {
       var sub = document.getElementById('splash-subtitle');
       var bar = document.getElementById('shimmer-bar');
@@ -180,40 +294,25 @@
       if (frame) frame.src = frame.src;
       scheduleFallbackCheck();
     }
-
     function scheduleFallbackCheck() {
       setTimeout(function() {
         if (!frameLoaded) {
-          if (!navigator.onLine) {
-            showOfflineState('You appear to be offline. Check your connection and retry.');
-          } else {
-            hideSplash();
-          }
+          if (!navigator.onLine) showOfflineState('You appear to be offline. Check your connection and retry.');
+          else hideSplash();
         }
       }, 6500);
     }
 
-    if (!navigator.onLine) {
-      showOfflineState('You appear to be offline. Check your connection and retry.');
-    } else {
-      scheduleFallbackCheck();
-    }
+    if (!navigator.onLine) showOfflineState('You appear to be offline. Check your connection and retry.');
+    else scheduleFallbackCheck();
 
-    window.addEventListener('online', function() {
-      if (!frameLoaded) retryLoad();
-    });
-
+    window.addEventListener('online', function() { if (!frameLoaded) retryLoad(); });
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function() {
-        navigator.serviceWorker.register('./sw.js')
-          .then(function(reg) { reg.update(); })
-          .catch(function() {});
+        navigator.serviceWorker.register('./sw.js').then(function(reg) { reg.update(); }).catch(function() {});
       });
     }
-
-    window.addEventListener('beforeinstallprompt', function(e) {
-      e.preventDefault();
-    });
+    window.addEventListener('beforeinstallprompt', function(e) { e.preventDefault(); });
   </script>
 </body>
 </html>

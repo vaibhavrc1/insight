@@ -1,5 +1,5 @@
 // Insight PWA Service Worker - Shell Pre-Cache + Network-First Strategy
-const CACHE_NAME = 'insight-shell-v5';
+const CACHE_NAME = 'insight-shell-v6';
 const SHELL_ASSETS = [
   './',
   './index.html',

@@ -1291,11 +1291,11 @@ function observeRevealItems() {
         VAULT_UNLOCK_DONE_AT = 0;
         overlay.style.display = 'none';
       } else {
-        VAULT_UNLOCK_DONE_AT = Date.now() + 260;
+        VAULT_UNLOCK_DONE_AT = Date.now() + 420;
         overlay.classList.add('unlocking');
         setTimeout(function() {
           overlay.style.display = 'none';
-        }, 260);
+        }, 420);
       }
     }
     isPinAuthenticating = false;
@@ -6749,9 +6749,15 @@ function observeRevealItems() {
       if (lbl && THEME_META[THEME]) lbl.textContent = THEME_META[THEME].label;
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta && THEME_META[THEME]) meta.setAttribute('content', THEME_META[THEME].meta);
-      document.querySelectorAll('#env-theme-popover .etp-option').forEach(function(b) {
+      document.querySelectorAll('#env-theme-popover .etp-option, .pin-theme-chip').forEach(function(b) {
         b.classList.toggle('active', b.getAttribute('data-theme') === THEME);
       });
+      // Sync GitHub Pages PWA wrapper splash theme safely
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'insight_theme', theme: THEME }, 'https://vaibhavrc1.github.io');
+        }
+      } catch (e) {}
     }
     syncThemeUi();
 
@@ -7583,7 +7589,7 @@ function observeRevealItems() {
     var DASH_CLEANUP_TIMER = 0;
     var DASH_VEIL_TIMER = 0;
     var HERO_COUNT_TOKEN = 0;
-    var WORLD_BLOOM_T0 = 0;
+    var WORLD_BLOOM_T0 = performance.now();
     window.__resetDashEntrance = function() { DASH_ENTRANCE_PLAYED = false; };
     window.__cancelHeroCountUp = function() { HERO_COUNT_TOKEN++; };
     window.__envThemeEntranceMoment = function() {
