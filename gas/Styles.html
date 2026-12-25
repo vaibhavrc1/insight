@@ -15,6 +15,7 @@
 
     /* High-craft Emissive Palette */
     --cyan-core: #38BDF8;
+    --border-subtle: rgba(255, 255, 255, 0.08);
     --cyan-glow: rgba(56, 189, 248, 0.42);
     --emerald-core: #10B981;
     --emerald-bright: #34D399;
@@ -89,7 +90,7 @@
   }
 
   /* ==========================================================================
-     VAULT SECURITY LOCK ARCHITECTURE (Password Protected: 258025)
+     VAULT SECURITY LOCK ARCHITECTURE (Server-Side SHA-256 Verified)
      ========================================================================== */
   body.vault-locked {
     overflow: hidden !important;
@@ -258,6 +259,10 @@
 
   .pin-vault-status.error {
     color: #FB7185;
+  }
+
+  .pin-vault-status.locked {
+    color: #FBBF24 !important;
   }
 
   .pin-vault-status.success {
@@ -528,7 +533,7 @@
 
   .liquid-slab > * {
     position: relative;
-    z-index: 3;
+    z-index: 4;
   }
 
   /* ==========================================================================
@@ -972,43 +977,29 @@
   .view-section.tab-hologram-landing .month-detail-header::after {
     display: block !important;
     opacity: 0;
+    height: 1.5px;
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(192, 132, 252, 0.28) 20%,
-      rgba(56, 189, 248, 0.49) 40%,
-      rgba(255, 255, 255, 0.67) 50%,
-      rgba(52, 211, 153, 0.49) 60%,
-      rgba(251, 191, 36, 0.28) 80%,
+      rgba(192, 132, 252, 0.35) 18%,
+      rgba(56, 189, 248, 0.65) 40%,
+      rgba(255, 255, 255, 0.85) 50%,
+      rgba(52, 211, 153, 0.65) 60%,
+      rgba(251, 191, 36, 0.35) 82%,
       transparent 100%
     ) !important;
-    background-size: 200% 100% !important;
     background-attachment: local !important;
-    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.4)) drop-shadow(0 0 10px rgba(52, 211, 153, 0.3));
-    animation: dividerHologramSweep 3.6s cubic-bezier(0.12, 0.85, 0.2, 1) forwards !important;
-    will-change: opacity, background-position;
+    transform-origin: center center;
+    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));
+    animation: dividerHologramSweep 3.6s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+    will-change: transform, opacity;
   }
 
   @keyframes dividerHologramSweep {
-    0% {
-      opacity: 0;
-      background-position: -100% 0;
-    }
-    18% {
-      opacity: 0.85;
-    }
-    55% {
-      opacity: 0.70;
-      background-position: 80% 0;
-    }
-    85% {
-      opacity: 0.30;
-      background-position: 150% 0;
-    }
-    100% {
-      opacity: 0;
-      background-position: 200% 0;
-    }
+    0%   { opacity: 0; transform: scaleX(0.12); }
+    14%  { opacity: 0.9; transform: scaleX(1); }
+    72%  { opacity: 0.72; transform: scaleX(1); }
+    100% { opacity: 0; transform: scaleX(1); }
   }
 
   /* Synchronized stagger delays matching each incoming card */
@@ -1069,13 +1060,14 @@
      receive the animation strictly contained to their exact rounded perimeters.
      Light intensity reduced by 30% for ultra-luxurious, subtle glass reflections.
      ========================================================================= */
+  .liquid-slab > .silk-prism-layer,
   .silk-prism-layer {
     position: absolute;
     inset: 0;
     border-radius: inherit;
     overflow: hidden;
     pointer-events: none !important;
-    z-index: 4;
+    z-index: 2;
   }
 
   .silk-prism-layer::after {
@@ -1114,6 +1106,16 @@
   .view-section.tab-hologram-landing > *:nth-child(3) .silk-prism-layer::after { animation-delay: 280ms !important; }
   .view-section.tab-hologram-landing > *:nth-child(4) .silk-prism-layer::after { animation-delay: 420ms !important; }
   .view-section.tab-hologram-landing > *:nth-child(n+5) .silk-prism-layer::after { animation-delay: 560ms !important; }
+  /* Nested card cascades inside Log Savings & History views */
+  .view-section.tab-hologram-landing .entry-form-wrap > .liquid-slab:nth-child(2) .silk-prism-layer::after { animation-delay: 120ms !important; }
+  .view-section.tab-hologram-landing .entry-grid-2col > div:nth-child(1) > .liquid-slab:nth-child(1) .silk-prism-layer::after { animation-delay: 240ms !important; }
+  .view-section.tab-hologram-landing .entry-grid-2col > div:nth-child(1) > .liquid-slab:nth-child(2) .silk-prism-layer::after { animation-delay: 360ms !important; }
+  .view-section.tab-hologram-landing .entry-grid-2col > div:nth-child(2) > .liquid-slab:nth-child(1) .silk-prism-layer::after { animation-delay: 300ms !important; }
+  .view-section.tab-hologram-landing .entry-grid-2col > div:nth-child(2) > .liquid-slab:nth-child(2) .silk-prism-layer::after { animation-delay: 420ms !important; }
+  .view-section.tab-hologram-landing #history-records-list > .liquid-slab:nth-child(1) .silk-prism-layer::after { animation-delay: 120ms !important; }
+  .view-section.tab-hologram-landing #history-records-list > .liquid-slab:nth-child(2) .silk-prism-layer::after { animation-delay: 220ms !important; }
+  .view-section.tab-hologram-landing #history-records-list > .liquid-slab:nth-child(3) .silk-prism-layer::after { animation-delay: 320ms !important; }
+  .view-section.tab-hologram-landing #history-records-list > .liquid-slab:nth-child(n+4) .silk-prism-layer::after { animation-delay: 420ms !important; }
 
   @keyframes silkPrismPass {
     0%   { transform: translate3d(-40%, -40%, 0); opacity: 0; }
@@ -1956,15 +1958,15 @@
   }
 
   /* Tab Landing Hologram on Table Rows */
-  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr td.tab-hologram-landing .liquid-table-wrap table tbody tr td,
+  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr td,
   .liquid-table-row.tab-hologram-landing td {
     animation: tabRowHologramShimmer 2.4s cubic-bezier(0.25, 1, 0.5, 1) both !important;
   }
-  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(1) td.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(1) td { animation-delay: 80ms !important; }
-  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(2) td.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(2) td { animation-delay: 160ms !important; }
-  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(3) td.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(3) td { animation-delay: 240ms !important; }
-  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(4) td.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(4) td { animation-delay: 320ms !important; }
-  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(n+5) td.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(n+5) td { animation-delay: 400ms !important; }
+  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(1) td { animation-delay: 80ms !important; }
+  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(2) td { animation-delay: 160ms !important; }
+  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(3) td { animation-delay: 240ms !important; }
+  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(4) td { animation-delay: 320ms !important; }
+  .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr:nth-child(n+5) td { animation-delay: 400ms !important; }
 
   @keyframes tabRowHologramShimmer {
     0% {
@@ -2314,16 +2316,6 @@
   }
 
     @media (max-width: 768px) {
-    .view-section.tab-hologram-landing *::before,
-    .view-section.tab-hologram-landing *::after.tab-hologram-landing *::before.tab-hologram-landing *::after {
-      animation: none !important;
-    } {
-      width: calc(100vw - 16px) !important;
-      max-width: calc(100vw - 16px) !important;
-      height: min(94vh, 94dvh) !important;
-      max-height: min(94vh, 94dvh) !important;
-      will-change: auto !important;
-    }
 
     .custom-month-picker-wrap {
       width: 100% !important;
@@ -4264,7 +4256,7 @@
   .btn-reset-zoom::before,
   .month-trigger-btn::before,
   .month-step-btn::before,
-  .liquid-modal-dialog::before::before,
+  .liquid-modal-dialog::before,
   .glow-badge::before,
   .note-pill::before,
   .slider-group::before,
@@ -4609,27 +4601,6 @@
     background-attachment: local !important;
   }
 
-  @keyframes ptrTabSwitcherSyncSweep {
-    0% {
-      background-position: 200% 0;
-    }
-    100% {
-      background-position: -200% 0;
-    }
-  }
-
-  @keyframes ptrTabSwitcherGlow {
-    0% {
-      filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.8)) drop-shadow(0 0 14px rgba(56, 189, 248, 0.7));
-    }
-    50% {
-      filter: drop-shadow(0 0 14px rgba(56, 189, 248, 1)) drop-shadow(0 0 26px rgba(255, 255, 255, 0.9));
-    }
-    100% {
-      filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.85)) drop-shadow(0 0 18px rgba(52, 211, 153, 0.8));
-    }
-  }
-
   @keyframes ptrBorderSyncGlint {
     0% {
       filter: drop-shadow(0 0 5px rgba(52, 211, 153, 0.7));
@@ -4686,7 +4657,6 @@
   body[data-ptr-state="settling"] .mobile-dock::before,
   body[data-ptr-state="settling"] .nav-well::before,
   body[data-ptr-state="settling"] .segment-well::before,
-  body[data-hologram-fade="true"] .liquid-slab::before,
   body[data-hologram-fade="true"] .sim-result-card::before,
   body[data-hologram-fade="true"] .live-wealth-preview-card::before,
   body[data-hologram-fade="true"] .pillar-card::before,
@@ -4991,7 +4961,8 @@
       0 28px 70px rgba(0, 0, 0, 0.75),
       0 0 45px rgba(14, 165, 233, 0.25),
       inset 0 1.5px 2px rgba(255, 255, 255, 0.28) !important;
-  },
+  }
+
   .month-detail-header,
   .note-modal-header,
   .fullview-dialog-header {
@@ -5236,7 +5207,8 @@
     .month-detail-dialog {
       backdrop-filter: blur(12px) !important;
       -webkit-backdrop-filter: blur(12px) !important;
-    },
+    }
+
     .month-detail-pillar-card,
     .month-detail-item {
       backdrop-filter: none !important;
@@ -5257,7 +5229,8 @@
     #history-records-list .liquid-slab::after,
     #history-records-list .liquid-slab::before {
       display: none !important;
-    }.tab-hologram-landing .liquid-table-wrap table tbody tr td,
+    }
+    .tab-hologram-landing .liquid-table-wrap table tbody tr td,
     .liquid-table-row.tab-hologram-landing td,
     .view-section.tab-hologram-landing .liquid-table-wrap table tbody tr td {
       animation: none !important;
@@ -5266,10 +5239,32 @@
     .liquid-table-wrap {
       -webkit-overflow-scrolling: touch !important;
       overscroll-behavior-x: contain !important;
-    },
+    }
+
     .month-detail-body {
       -webkit-overflow-scrolling: touch !important;
       overscroll-behavior-y: contain !important;
+    }
+  }
+
+  
+  /* Accessibility: Respect OS reduced-motion preference */
+  @media (prefers-reduced-motion: reduce) {
+    .silk-prism-layer::after,
+    .view-section.tab-hologram-landing *,
+    .view-section.tab-hologram-landing *::before,
+    .view-section.tab-hologram-landing *::after,
+    .loading-ring-outer,
+    .loading-ring-inner,
+    .loading-progress-shimmer,
+    .pulse-dot {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+    .reveal-item {
+      opacity: 1 !important;
+      transform: none !important;
     }
   }
 

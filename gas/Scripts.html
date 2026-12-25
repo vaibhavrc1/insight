@@ -47,46 +47,9 @@
       }, { passive: false });
     });
 
-    // 3. Scroll-Reveal Observer
-    // 2. True Apple Liquid Glass 60fps Specular & Meniscus Refraction Physics
-    initAppleLiquidGlassPhysics();
-
-    // 3. Scroll-Reveal Observer
+    // 2. Scroll-Reveal Observer & Silk Prism Layers
     observeRevealItems();
     ensureSilkPrismLayers();
-  }
-
-    var GLASS_RAF_ID = null;
-  var LAST_POINTER_X = window.innerWidth * 0.5;
-  var LAST_POINTER_Y = window.innerHeight * 0.3;
-
-  /* High-Performance Pointer Refraction (Zero Scroll Thrashing & Single-Target Lookup) */
-  function updateGlassRefractionCoords(clientX, clientY, targetEl) {
-    LAST_POINTER_X = clientX;
-    LAST_POINTER_Y = clientY;
-    if (GLASS_RAF_ID) return;
-    GLASS_RAF_ID = requestAnimationFrame(function() {
-      GLASS_RAF_ID = null;
-      var root = document.documentElement.style;
-      root.setProperty('--global-glass-x', clientX.toFixed(1) + 'px');
-      root.setProperty('--global-glass-y', clientY.toFixed(1) + 'px');
-
-      // Only update the single card currently being hovered / touched
-      var card = targetEl && targetEl.closest ? targetEl.closest('.liquid-slab, .pin-vault-card, .loading-glass-card, .mobile-dock, .nav-well, .segment-well, .liquid-modal-dialog, .liquid-chart-fullview-dialog') : null;
-      if (card) {
-        var rect = card.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          var relX = ((clientX - rect.left) / rect.width) * 100;
-          var relY = ((clientY - rect.top) / rect.height) * 100;
-          card.style.setProperty('--glass-x', relX.toFixed(1) + '%');
-          card.style.setProperty('--glass-y', relY.toFixed(1) + '%');
-        }
-      }
-    });
-  }
-
-  function initAppleLiquidGlassPhysics() {
-    // Dynamic cursor tracking disabled per user request to remove cursor glow effect
   }
 
 function observeRevealItems() {
@@ -109,11 +72,23 @@ function observeRevealItems() {
   /* ==========================================================================
      2. FORMATTING & NAVIGATION HELPERS
      ========================================================================== */
+  function parseIsoMonth(iso) {
+    var m = String(iso || '').trim().match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
+    if (m) {
+      return { year: parseInt(m[1], 10), month: parseInt(m[2], 10), day: parseInt(m[3] || '1', 10) };
+    }
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return { year: new Date().getFullYear(), month: new Date().getMonth() + 1, day: 1 };
+    return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() };
+  }
+
   function formatIndian(val, includeDecimals) {
     if (val === null || val === undefined || isNaN(val)) return '₹ 0';
-    var isNeg = val < 0;
-    val = Math.abs(val);
-    var parts = val.toFixed(includeDecimals ? 2 : 0).split('.');
+    var num = Number(val);
+    if (Math.abs(num) < (includeDecimals ? 0.005 : 0.5)) num = 0;
+    var isNeg = num < 0;
+    num = Math.abs(num);
+    var parts = num.toFixed(includeDecimals ? 2 : 0).split('.');
     var intPart = parts[0];
     var decPart = parts.length > 1 ? '.' + parts[1] : '';
     var lastThree = intPart.substring(intPart.length - 3);
@@ -124,87 +99,36 @@ function observeRevealItems() {
   }
 
   function formatCompactLakhs(val) {
-    var abs = Math.abs(val);
-    var sign = val < 0 ? '-' : '';
+    var num = Number(val) || 0;
+    if (Math.abs(num) < 0.5) num = 0;
+    var abs = Math.abs(num);
+    var sign = num < 0 ? '-' : '';
     if (abs >= 10000000) return sign + '₹' + (abs / 10000000).toFixed(2) + ' Cr';
     if (abs >= 100000) return sign + '₹' + (abs / 100000).toFixed(2) + ' L';
     if (abs >= 1000) return sign + '₹' + (abs / 1000).toFixed(0) + 'k';
     return sign + '₹' + abs.toFixed(0);
   }
 
+  var TOAST_TIMER = null;
   function showToast(msg) {
     var t = document.getElementById('toast');
+    if (!t) return;
     t.innerText = msg;
     t.classList.add('show');
-    setTimeout(function() { t.classList.remove('show'); }, 2400);
+    if (TOAST_TIMER) clearTimeout(TOAST_TIMER);
+    TOAST_TIMER = setTimeout(function() {
+      t.classList.remove('show');
+      TOAST_TIMER = null;
+    }, 2400);
   }
 
-  /* ==========================================================================
-     PWA INSTALL PROMPT CONTROLLER (NON-BLOCKING & TRANSIENT)
-     ========================================================================== */
-  var DEFERRED_INSTALL_PROMPT = null;
-  var INSTALL_BANNER_TIMER = null;
-
-    window.addEventListener('beforeinstallprompt', function(e) {
-    // Intercept Chrome default install prompt
+  window.addEventListener('beforeinstallprompt', function(e) {
     e.preventDefault();
-    DEFERRED_INSTALL_PROMPT = e;
   });
-
-  function showPwaInstallBanner() {
-    // In-page banner permanently removed
-    return;
-  }
-
-  function dismissPwaInstall() {
-    var banner = document.getElementById('pwa-install-banner');
-    if (banner) {
-      banner.classList.remove('show');
-      banner.style.display = 'none';
-    }
-    sessionStorage.setItem('pwa_prompt_dismissed', '1');
-    if (INSTALL_BANNER_TIMER) {
-      clearTimeout(INSTALL_BANNER_TIMER);
-      INSTALL_BANNER_TIMER = null;
-    }
-  }
-
-  function triggerPwaInstall() {
-    dismissPwaInstall();
-    if (DEFERRED_INSTALL_PROMPT) {
-      DEFERRED_INSTALL_PROMPT.prompt();
-      DEFERRED_INSTALL_PROMPT.userChoice.then(function() {
-        DEFERRED_INSTALL_PROMPT = null;
-      });
-    }
-  }
 
   /* ==========================================================================
      STATISTICAL TRENDLINE & APPLE LIQUID GLASS CHART TOOLTIP SYSTEM
      ========================================================================== */
-  // Calculates linear regression best-fit trendline between points to visualize trajectory
-  function calculateTrendline(values) {
-    if (!values || values.length <= 1) return (values || []).slice();
-    var n = values.length;
-    var sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
-    for (var i = 0; i < n; i++) {
-      var y = Number(values[i]) || 0;
-      sumX += i;
-      sumY += y;
-      sumXY += i * y;
-      sumX2 += i * i;
-    }
-    var denom = (n * sumX2 - sumX * sumX);
-    if (denom === 0) return values.slice();
-    var slope = (n * sumXY - sumX * sumY) / denom;
-    var intercept = (sumY - slope * sumX) / n;
-    var trend = [];
-    for (var j = 0; j < n; j++) {
-      trend.push(Math.round(slope * j + intercept));
-    }
-    return trend;
-  }
-
   // Calculates exponential best-fit trendline (y = a * e^(b*x)) representing continuous wealth compounding
   function calculateExponentialTrend(values) {
     if (!values || values.length <= 1) return (values || []).slice();
@@ -297,7 +221,7 @@ function observeRevealItems() {
 
     var html = '';
     if (title) {
-      html += '<div class="alg-title">' + title + '</div>';
+      html += '<div class="alg-title">' + escapeHtml(title) + '</div>';
     }
     html += '<div class="alg-body">';
 
@@ -319,7 +243,23 @@ function observeRevealItems() {
       var formattedVal = '';
 
       if (typeof val === 'number') {
-        if (p.dataset.yAxisID === 'yRight') {
+        var fmt = p.dataset.tooltipFormat || '';
+        if (fmt === 'repoRate') {
+          formattedVal = val.toFixed(2) + '% p.a.';
+        } else if (fmt === 'points') {
+          formattedVal = Math.round(val).toLocaleString('en-IN') + ' pts';
+        } else if (fmt === 'goldRate') {
+          formattedVal = '₹' + Math.round(val).toLocaleString('en-IN') + ' / 10g';
+        } else if (fmt === 'silverRate') {
+          formattedVal = '₹' + Math.round(val).toLocaleString('en-IN') + ' / kg';
+        } else if (fmt === 'percent') {
+          formattedVal = (val >= 0 ? '+' : '') + val.toFixed(1) + '%';
+        } else if (fmt === 'signedCurrency') {
+          formattedVal = (val > 0 ? '+' : '') + formatIndian(val, false);
+        } else if (fmt === 'currency') {
+          formattedVal = formatIndian(val, false);
+        } else if (p.dataset.yAxisID === 'yLeft') {
+          // Benchmark rate axis is ALWAYS yLeft across all reaction charts
           if (/repo/i.test(rawLabel) || /repo/i.test(label)) {
             formattedVal = val.toFixed(2) + '% p.a.';
           } else if (/nifty/i.test(rawLabel)) {
@@ -329,17 +269,15 @@ function observeRevealItems() {
           } else if (/silver/i.test(rawLabel)) {
             formattedVal = '₹' + Math.round(val).toLocaleString('en-IN') + ' / kg';
           } else {
-            formattedVal = (val >= 0 ? '+' : '') + val.toFixed(1) + '%';
+            formattedVal = val.toFixed(2) + '%';
           }
-        } else if (/%/i.test(p.dataset.label) || (val > -100 && val < 500 && !/added|net|holding|invest|bank|epf|market|trend/i.test(label))) {
-          formattedVal = (val >= 0 ? '+' : '') + val.toFixed(1) + '%';
-        } else if (/added/i.test(label) || /change/i.test(rawLabel)) {
-          formattedVal = (val >= 0 ? '+' : '') + formatIndian(val, false);
+        } else if (/added|change/i.test(rawLabel)) {
+          formattedVal = (val > 0 ? '+' : '') + formatIndian(val, false);
         } else {
           formattedVal = formatIndian(val, false);
         }
       } else {
-        formattedVal = String(val);
+        formattedVal = escapeHtml(String(val));
       }
 
       if (/market assets|bank & fd|epf balance/i.test(label)) {
@@ -352,8 +290,8 @@ function observeRevealItems() {
 
       html += '<div class="alg-row">' +
         '<div class="alg-label">' +
-          '<span class="alg-dot" style="background:' + color + '; box-shadow:0 0 6px ' + color + ';"></span>' +
-          '<span>' + label + '</span>' +
+          '<span class="alg-dot" style="background:' + escapeHtml(color) + '; box-shadow:0 0 6px ' + escapeHtml(color) + ';"></span>' +
+          '<span>' + escapeHtml(label) + '</span>' +
         '</div>' +
         '<span class="alg-val">' + formattedVal + '</span>' +
       '</div>';
@@ -565,6 +503,7 @@ function observeRevealItems() {
     // Auto-close open modals/overlays when navigating tabs
     if (typeof closeNoteModal === 'function') closeNoteModal();
     if (typeof closeMonthDetailOverlay === 'function') closeMonthDetailOverlay();
+    if (typeof closeChartFullView === 'function') closeChartFullView();
     if (typeof closeMonthPopover === 'function') closeMonthPopover();
     var pop = document.getElementById('custom-month-popover');
     if (pop) pop.classList.remove('open');
@@ -685,6 +624,10 @@ function observeRevealItems() {
       nextView.querySelectorAll('.reveal-item').forEach(function(el) { el.classList.add('is-visible'); });
       IS_VIEW_TRANSITIONING = false;
       observeRevealItems();
+      TAB_HOLOGRAM_CLEANUP_TIMER = setTimeout(function() {
+        if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
+        if (nextView) nextView.classList.remove('tab-hologram-landing');
+      }, 4500);
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -748,29 +691,76 @@ function observeRevealItems() {
   }
 
   /* ==========================================================================
-     SECURITY PIN VAULT ENGINE (PIN: 258025)
+     SECURITY PIN VAULT ENGINE (Server-Side Salted SHA-256 + Session Token)
      ========================================================================== */
-  var VAULT_SECRET_PIN = "258025";
+  var VAULT_SESSION_TOKEN = null;
   var currentEnteredPin = "";
   var isPinAuthenticating = false;
+  var vaultLockoutTimer = null;
+
+  function handleAuthError(res) {
+    if (res && res.authError) {
+      lockVault(true, res.message || 'Session expired • Enter PIN');
+      return true;
+    }
+    return false;
+  }
+
+  function clearVaultDomData() {
+    APP_STATE = null;
+    var hero = document.getElementById('hero-networth');
+    if (hero) hero.innerText = '₹ --';
+    ['kpi-market', 'kpi-bank', 'kpi-epf', 'kpi-change'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.innerText = '₹ --';
+    });
+    var list = document.getElementById('history-records-list');
+    if (list) list.innerHTML = '';
+    var yCards = document.getElementById('yearly-cards-container');
+    if (yCards) yCards.innerHTML = '';
+    var yBody = document.getElementById('yearly-table-body');
+    if (yBody) yBody.innerHTML = '';
+    var msGrid = document.getElementById('milestones-grid');
+    if (msGrid) msGrid.innerHTML = '';
+    [CHART_NETWORTH, CHART_ALLOCATION, CHART_REACTION, CHART_MONTHLY_CHANGE, CHART_YEARLY_PILLARS, CHART_YEARLY_ADDED, CHART_SIMULATOR, CHART_FULLVIEW].forEach(function(ch) {
+      if (ch && typeof ch.destroy === 'function') {
+        try { ch.destroy(); } catch (e) {}
+      }
+    });
+    CHART_NETWORTH = CHART_ALLOCATION = CHART_REACTION = CHART_MONTHLY_CHANGE = null;
+    CHART_YEARLY_PILLARS = CHART_YEARLY_ADDED = CHART_SIMULATOR = CHART_FULLVIEW = null;
+  }
+
+  function startLockoutCountdown(seconds) {
+    if (vaultLockoutTimer) clearInterval(vaultLockoutTimer);
+    var remaining = Math.max(1, parseInt(seconds, 10) || 60);
+    isPinAuthenticating = true;
+    var statusEl = document.getElementById('pin-vault-status');
+    function tick() {
+      if (statusEl) {
+        statusEl.innerText = 'Locked • Retry in ' + remaining + 's';
+        statusEl.className = 'pin-vault-status locked';
+      }
+      if (remaining <= 0) {
+        clearInterval(vaultLockoutTimer);
+        vaultLockoutTimer = null;
+        isPinAuthenticating = false;
+        currentEnteredPin = '';
+        updatePinDotsUI();
+        if (statusEl) {
+          statusEl.innerText = 'Vault Locked • Try again';
+          statusEl.className = 'pin-vault-status';
+        }
+      }
+      remaining--;
+    }
+    tick();
+    vaultLockoutTimer = setInterval(tick, 1000);
+  }
 
   function initSecurityVault() {
-    // Check if session is already authenticated
-    var isAuth = sessionStorage.getItem('insight_vault_pin_auth');
-    if (isAuth === 'true') {
-      unlockVault(true);
-      return;
-    }
-
-    // Ensure locked state
-    document.body.classList.add('vault-locked');
-    currentEnteredPin = "";
-    updatePinDotsUI();
-
-    // Listen for physical keyboard input
     window.addEventListener('keydown', handleVaultKeydown);
 
-    // Auto-focus hidden input on tap/click inside card for mobile virtual keyboards if desired
     var card = document.querySelector('.pin-vault-card');
     if (card) {
       card.addEventListener('click', function(e) {
@@ -783,7 +773,7 @@ function observeRevealItems() {
 
     var hiddenInput = document.getElementById('pin-hidden-input');
     if (hiddenInput) {
-      hiddenInput.addEventListener('input', function(e) {
+      hiddenInput.addEventListener('input', function() {
         var val = hiddenInput.value.replace(/\D/g, '').slice(0, 6);
         currentEnteredPin = val;
         updatePinDotsUI();
@@ -792,6 +782,21 @@ function observeRevealItems() {
         }
       });
     }
+
+    // Resume only if a server-issued session token exists; server still validates it!
+    var savedToken = sessionStorage.getItem('insight_vault_session_token');
+    sessionStorage.removeItem('insight_vault_pin_auth'); // purge legacy client-only flag
+    if (savedToken) {
+      VAULT_SESSION_TOKEN = savedToken;
+      unlockVault(true);
+      refreshAppData();
+      return;
+    }
+
+    // Locked: do NOT fetch any financial data until server verifies PIN!
+    document.body.classList.add('vault-locked');
+    currentEnteredPin = "";
+    updatePinDotsUI();
   }
 
   function handleVaultKeydown(e) {
@@ -863,35 +868,27 @@ function observeRevealItems() {
     var statusEl = document.getElementById('pin-vault-status');
     var dots = document.querySelectorAll('#pin-dots-container .pin-dot');
     var container = document.getElementById('pin-dots-container');
+    var entered = currentEnteredPin;
 
-    if (currentEnteredPin === VAULT_SECRET_PIN) {
-      // SUCCESS!
-      if (statusEl) {
-        statusEl.innerText = "PIN Verified • Unlocking...";
-        statusEl.className = "pin-vault-status success";
+    if (statusEl) {
+      statusEl.innerText = "Verifying PIN...";
+      statusEl.className = "pin-vault-status";
+    }
+
+    function onFail(msg, lockedSec) {
+      if (lockedSec) {
+        dots.forEach(function(d) { d.classList.add('error'); });
+        startLockoutCountdown(lockedSec);
+        return;
       }
-      dots.forEach(function(d) { d.classList.remove('error'); d.classList.add('success'); });
-      if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {}
-
-      var rememberChk = document.getElementById('pin-remember-session');
-      if (rememberChk && rememberChk.checked) {
-        sessionStorage.setItem('insight_vault_pin_auth', 'true');
-      }
-
-      setTimeout(function() {
-        unlockVault(false);
-      }, 350);
-
-    } else {
-      // INCORRECT PIN
       if (statusEl) {
-        statusEl.innerText = "Incorrect PIN • Access Denied";
+        statusEl.innerText = msg || "Incorrect PIN • Access Denied";
         statusEl.className = "pin-vault-status error";
       }
       dots.forEach(function(d) { d.classList.add('error'); });
       if (container) {
         container.classList.remove('shake');
-        void container.offsetWidth; // trigger reflow
+        void container.offsetWidth;
         container.classList.add('shake');
       }
       if (navigator.vibrate) try { navigator.vibrate([60, 40, 60]); } catch (e) {}
@@ -906,6 +903,41 @@ function observeRevealItems() {
         if (container) container.classList.remove('shake');
         isPinAuthenticating = false;
       }, 750);
+    }
+
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.ok && res.token) {
+            VAULT_SESSION_TOKEN = res.token;
+            if (statusEl) {
+              statusEl.innerText = "PIN Verified • Unlocking...";
+              statusEl.className = "pin-vault-status success";
+            }
+            dots.forEach(function(d) { d.classList.remove('error'); d.classList.add('success'); });
+            if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {}
+
+            var rememberChk = document.getElementById('pin-remember-session');
+            if (rememberChk && rememberChk.checked) {
+              sessionStorage.setItem('insight_vault_session_token', res.token);
+            } else {
+              sessionStorage.removeItem('insight_vault_session_token');
+            }
+
+            setTimeout(function() {
+              unlockVault(false);
+              refreshAppData();
+            }, 300);
+          } else {
+            onFail(res && res.message, res && res.locked ? res.retryAfterSec : 0);
+          }
+        })
+        .withFailureHandler(function(err) {
+          onFail("Verification error • Check connection");
+        })
+        .verifyVaultPin(entered);
+    } else {
+      onFail("Backend unavailable (offline preview)");
     }
   }
 
@@ -925,43 +957,63 @@ function observeRevealItems() {
     isPinAuthenticating = false;
     currentEnteredPin = "";
 
-    // Sync layout & gliders now that DOM is visible
     setTimeout(function() {
       syncAllGliders(false);
       syncAllSegmentGliders(false);
     }, 120);
   }
 
-  function lockVault() {
+  function lockVault(silent, customStatus) {
+    var oldToken = VAULT_SESSION_TOKEN;
+    VAULT_SESSION_TOKEN = null;
+    sessionStorage.removeItem('insight_vault_session_token');
     sessionStorage.removeItem('insight_vault_pin_auth');
+    if (oldToken && typeof google !== 'undefined' && google.script && google.script.run) {
+      try { google.script.run.logoutVault(oldToken); } catch (e) {}
+    }
+
+    if (typeof closeNoteModal === 'function') closeNoteModal();
+    if (typeof closeMonthDetailOverlay === 'function') closeMonthDetailOverlay();
+    if (typeof closeChartFullView === 'function') closeChartFullView();
+    if (typeof closeMonthPopover === 'function') closeMonthPopover();
+
+    clearVaultDomData();
     document.body.classList.add('vault-locked');
     var overlay = document.getElementById('pin-vault-screen');
     if (overlay) {
       overlay.style.display = 'flex';
       overlay.classList.remove('unlocking');
     }
+    isPinAuthenticating = false;
     currentEnteredPin = "";
     updatePinDotsUI();
     var statusEl = document.getElementById('pin-vault-status');
     if (statusEl) {
-      statusEl.innerText = "Vault Locked";
-      statusEl.className = "pin-vault-status";
+      statusEl.innerText = customStatus || "Vault Locked";
+      statusEl.className = customStatus ? "pin-vault-status error" : "pin-vault-status";
     }
-    showToast("Portfolio Vault Locked");
+    if (!silent) showToast("Portfolio Vault Locked");
   }
 
   function initApp() {
-    initSecurityVault();
+    if (window.Chart) {
+      Chart.defaults.elements.line.tension = 0;
+    }
+    initChartZoomEngine();
     setupInteractivePhysics();
     initCustomMonthPicker();
     initPullToRefresh();
     initKeyboardObserver();
+    initSecurityVault();
     setTimeout(function() { syncAllGliders(false); syncAllSegmentGliders(false); }, 140);
     window.addEventListener('resize', function() { syncAllGliders(false); syncAllSegmentGliders(false); });
-    refreshAppData();
   }
 
   function refreshAppData(onDone) {
+    if (!VAULT_SESSION_TOKEN) {
+      if (onDone) onDone(false);
+      return;
+    }
     var syncDot = document.getElementById('sync-dot');
     if (syncDot) syncDot.classList.add('syncing');
     startLoadingHologram();
@@ -971,6 +1023,10 @@ function observeRevealItems() {
         .withSuccessHandler(function(data) {
           if (syncDot) syncDot.classList.remove('syncing');
           stopLoadingHologram();
+          if (handleAuthError(data)) {
+            if (onDone) onDone(false);
+            return;
+          }
           loadStateData(data);
           if (onDone) onDone(true);
         })
@@ -984,15 +1040,17 @@ function observeRevealItems() {
             loader.innerHTML = '<div class="loading-glass-card" style="border-color: rgba(244, 63, 94, 0.45);">' +
               '<div style="font-size:36px; margin-bottom:12px;">⚠️</div>' +
               '<div class="loading-text-title" style="color:var(--coral-bright);">Connection Error</div>' +
-              '<div class="loading-text-sub" style="margin-bottom:18px;">Failed to load portfolio data. Check your Google account session or internet connection.</div>' +
+              '<div class="loading-text-sub" style="margin-bottom:18px;">Failed to load portfolio data. Check your internet connection and try again.</div>' +
               '<button type="button" class="btn-emissive" onclick="window.location.reload()">' +
                 '<span>Try Again</span>' +
               '</button>' +
             '</div>';
+          } else {
+            showToast('Sync failed — check connection');
           }
           if (onDone) onDone(false);
         })
-        .getInitialData();
+        .getInitialData(VAULT_SESSION_TOKEN);
     } else {
       setTimeout(function() {
         if (syncDot) syncDot.classList.remove('syncing');
@@ -1029,9 +1087,9 @@ function observeRevealItems() {
     document.body.setAttribute('data-ptr-push', '0');
     document.body.removeAttribute('data-ptr-armed');
 
-    // Touch events for mobile phones
+    // Touch events for mobile phones (touchmove must be non-passive for preventDefault!)
     window.addEventListener('touchstart', onPtrTouchStart, { passive: true });
-    window.addEventListener('touchmove', onPtrTouchMove, { passive: true });
+    window.addEventListener('touchmove', onPtrTouchMove, { passive: false });
     window.addEventListener('touchend', onPtrTouchEnd, { passive: true });
     window.addEventListener('touchcancel', onPtrTouchEnd, { passive: true });
 
@@ -1057,27 +1115,13 @@ function observeRevealItems() {
   }
 
   function isModalOrPopoverOpen() {
-    return !!document.querySelector('.liquid-modal-backdrop.open');
+    if (document.body.classList.contains('vault-locked')) return true;
+    return !!document.querySelector('.liquid-modal-backdrop.open, .liquid-chart-fullview-backdrop.open, .liquid-month-popover.open');
   }
 
   function isInteractiveElement(target) {
     if (!target || !target.closest) return false;
-    return !!target.closest('button, input, select, textarea, a, .btn-action-icon, .nav-pill-btn, .dock-btn, .segment-btn, .history-card, .btn-emissive, .btn-subtle');
-  }
-
-  function resetPushDecayTimer() {
-    clearTimeout(pushDecayTimer);
-    pushDecayTimer = setTimeout(function() {
-      if (ptrState === 'syncing' || ptrState === 'settling') return;
-      pushCount = 0;
-      document.body.setAttribute('data-ptr-push', '0');
-      document.body.classList.remove('ptr-dragging');
-      rootStyle.setProperty('--ptr-border-opacity', '0');
-      rootStyle.setProperty('--ptr-bg-dim', '0');
-      rootStyle.setProperty('--ptr-stretch-y', '0px');
-      rootStyle.setProperty('--ptr-scale-x', '1');
-      rootStyle.setProperty('--ptr-scale-y', '1');
-    }, PUSH_DECAY_MS);
+    return !!target.closest('button, input, select, textarea, a, canvas, .btn-action-icon, .nav-pill-btn, .dock-btn, .segment-btn, .history-card, .btn-emissive, .btn-subtle, .pin-vault-card');
   }
 
   function registerPush() {
@@ -1497,18 +1541,14 @@ function observeRevealItems() {
     hologramFadeTimer = setTimeout(function() {
       document.body.removeAttribute('data-hologram-fade');
       cancelAnimationFrame(hologramRafId);
-    }, 480);
+    }, 1000);
   }
 
   /* ==========================================================================
      CHART DEFAULTS, ZOOM, GESTURE PAN & MOBILE DEFAULT TIMELINE WINDOW
      ========================================================================== */
-  if (window.Chart) {
-    Chart.defaults.elements.line.tension = 0; // Crisp straight lines between data points to show exact slope changes
-  }
-
   // Calibrated Horizontal-Only Zoom Engine & Strict Vertical Y-Axis Lockdown
-  (function initChartZoomEngine() {
+  function initChartZoomEngine() {
     if (typeof window === 'undefined') return;
 
     if (window.Hammer && window.Hammer.Pinch) {
@@ -1613,7 +1653,7 @@ function observeRevealItems() {
         return false;
       };
     }
-  })();
+  }
 
   function getChartZoomConfig(labels) {
     var totalPoints = (labels && labels.length) ? labels.length : 12;
@@ -1738,31 +1778,15 @@ function observeRevealItems() {
     }
   }
 
-  function resetChartZoom(chartKey) {
-    var chartObj = null;
-    if (chartKey === 'chart-networth') chartObj = CHART_NETWORTH;
-    else if (chartKey === 'chart-reaction') chartObj = CHART_REACTION;
-    else if (chartKey === 'chart-monthly-change') chartObj = CHART_MONTHLY_CHANGE;
-    else if (chartKey === 'chart-yearly-pillars') chartObj = CHART_YEARLY_PILLARS;
-    else if (chartKey === 'chart-simulator') chartObj = CHART_SIMULATOR;
-    else if (chartKey === 'chart-fullview-canvas' || chartKey === 'fullview') chartObj = CHART_FULLVIEW;
-
-    if (chartObj) {
-      resetChartZoomByInstance(chartObj);
-      showToast('Chart Zoom Reset');
-    }
-  }
-
   function resetFullViewZoom() {
-    if (CHART_FULLVIEW && typeof CHART_FULLVIEW.resetZoom === 'function') {
-      CHART_FULLVIEW.resetZoom();
+    if (CHART_FULLVIEW) {
+      resetChartZoomByInstance(CHART_FULLVIEW);
       showToast('Full View Zoom Reset');
     }
   }
 
   function loadStateData(data) {
     APP_STATE = data;
-    dismissPwaInstall();
     var loader = document.getElementById('app-loading-screen');
     if (loader) {
       loader.classList.add('fade-out');
@@ -1804,7 +1828,7 @@ function observeRevealItems() {
     if (ytdBadge) {
       var ytdSign = s.ytdAdded >= 0 ? '+' : '';
       var ytdPctSign = s.ytdPct >= 0 ? '+' : '';
-      var curYear = data.latest ? new Date(data.latest.monthIso).getFullYear() : new Date().getFullYear();
+      var curYear = data.latest ? parseIsoMonth(data.latest.monthIso).year : new Date().getFullYear();
       ytdBadge.innerText = ytdSign + formatIndian(s.ytdAdded, false) + ' (' + ytdPctSign + s.ytdPct.toFixed(2) + '%) in ' + curYear;
       ytdBadge.className = 'glow-badge ' + (s.ytdAdded >= 0 ? 'positive' : 'negative');
     }
@@ -1898,6 +1922,7 @@ function observeRevealItems() {
       datasets = [
         {
           label: 'Market Investments',
+          tooltipFormat: 'currency',
           data: cd.market,
           borderColor: '#34D399',
           backgroundColor: 'rgba(16, 185, 129, 0.32)',
@@ -1908,6 +1933,7 @@ function observeRevealItems() {
         },
         {
           label: 'Bank & Fixed Deposits',
+          tooltipFormat: 'currency',
           data: cd.bank,
           borderColor: '#FBBF24',
           backgroundColor: 'rgba(245, 158, 11, 0.28)',
@@ -1918,6 +1944,7 @@ function observeRevealItems() {
         },
         {
           label: 'EPF Balance',
+          tooltipFormat: 'currency',
           data: cd.epf,
           borderColor: '#C084FC',
           backgroundColor: 'rgba(168, 85, 247, 0.28)',
@@ -1928,6 +1955,7 @@ function observeRevealItems() {
         },
         {
           label: 'Compounding Trend',
+          tooltipFormat: 'currency',
           data: trendData,
           borderColor: 'rgba(56, 189, 248, 0.40)',
           borderWidth: 1.8,
@@ -1945,6 +1973,7 @@ function observeRevealItems() {
       datasets = [
         {
           label: 'Total Wealth',
+          tooltipFormat: 'currency',
           data: cd.netWorth,
           borderColor: '#38BDF8',
           backgroundColor: grad,
@@ -1956,6 +1985,7 @@ function observeRevealItems() {
         },
         {
           label: 'Compounding Trend',
+          tooltipFormat: 'currency',
           data: trendData,
           borderColor: 'rgba(56, 189, 248, 0.40)',
           borderWidth: 1.8,
@@ -2048,6 +2078,7 @@ function observeRevealItems() {
       data: {
         labels: items.map(function(i) { return i.label; }),
         datasets: [{
+          tooltipFormat: 'currency',
           data: items.map(function(i) { return i.val; }),
           backgroundColor: items.map(function(i) { return i.color; }),
           borderColor: '#060A13',
@@ -2110,6 +2141,7 @@ function observeRevealItems() {
         {
           id: 'nifty',
           label: 'Nifty 50 Benchmark',
+          tooltipFormat: 'points',
           data: rx.niftyRaw,
           borderColor: '#38BDF8',
           backgroundColor: 'transparent',
@@ -2123,6 +2155,7 @@ function observeRevealItems() {
         {
           id: 'mf',
           label: 'My Mutual Funds',
+          tooltipFormat: 'currency',
           data: rx.mfRaw,
           borderColor: '#10B981', // Money invested in Nifty / MF is GREEN
           backgroundColor: 'rgba(16, 185, 129, 0.15)',
@@ -2192,6 +2225,7 @@ function observeRevealItems() {
         {
           id: 'goldRate',
           label: 'Gold Rate (₹ / 10g)',
+          tooltipFormat: 'goldRate',
           data: rx.goldBenchRaw,
           borderColor: '#FB923C',
           backgroundColor: 'transparent',
@@ -2205,6 +2239,7 @@ function observeRevealItems() {
         {
           id: 'goldHolding',
           label: 'My Gold Holdings',
+          tooltipFormat: 'currency',
           data: rx.goldHoldingRaw,
           borderColor: '#FACC15',
           backgroundColor: 'rgba(250, 204, 21, 0.12)',
@@ -2273,6 +2308,7 @@ function observeRevealItems() {
         {
           id: 'silverRate',
           label: 'Silver Rate (₹ / 1kg)',
+          tooltipFormat: 'silverRate',
           data: rx.silverBenchRaw,
           borderColor: '#38BDF8',
           backgroundColor: 'transparent',
@@ -2286,6 +2322,7 @@ function observeRevealItems() {
         {
           id: 'silverHolding',
           label: 'My Silver Holdings',
+          tooltipFormat: 'currency',
           data: rx.silverHoldingRaw,
           borderColor: '#E2E8F0',
           backgroundColor: 'rgba(226, 232, 240, 0.12)',
@@ -2356,6 +2393,7 @@ function observeRevealItems() {
         {
           id: 'repo',
           label: 'RBI Repo Rate (%)',
+          tooltipFormat: 'repoRate',
           data: repoData,
           borderColor: '#EC4899',
           backgroundColor: 'transparent',
@@ -2369,6 +2407,7 @@ function observeRevealItems() {
         {
           id: 'bank',
           label: 'Bank & Fixed Deposits',
+          tooltipFormat: 'currency',
           data: bankData,
           borderColor: '#F59E0B',
           backgroundColor: 'rgba(245, 158, 11, 0.12)',
@@ -2485,6 +2524,7 @@ function observeRevealItems() {
         datasets: [
           {
             label: 'Monthly Net Wealth Change',
+            tooltipFormat: 'signedCurrency',
             data: cd.monthlyChange,
             borderColor: '#38BDF8',
             borderWidth: 2.5,
@@ -2499,6 +2539,7 @@ function observeRevealItems() {
           },
           {
             label: '1Y Rolling Average',
+              tooltipFormat: 'signedCurrency',
             data: rollingPace,
             borderColor: 'rgba(56, 189, 248, 0.40)',
             borderWidth: 1.8,
@@ -2550,10 +2591,9 @@ function observeRevealItems() {
     var ys = data.yearlySummary || [];
     var cardsContainer = document.getElementById('yearly-cards-container');
     var tbody = document.getElementById('yearly-table-body');
+    if (!cardsContainer || !tbody) return;
     cardsContainer.innerHTML = '';
     tbody.innerHTML = '';
-
-    if (!cardsContainer || !tbody) return;
     ys.slice().reverse().forEach(function(y) {
       var card = document.createElement('div');
       card.className = 'liquid-slab interactive-lift yearly-card';
@@ -2576,7 +2616,6 @@ function observeRevealItems() {
         '</div>';
 
       cardsContainer.appendChild(card);
-      ensureSilkPrismLayers();
 
       var mRecs = y.monthlyRecords || [];
       var lastRec = mRecs.length ? mRecs[mRecs.length - 1] : null;
@@ -2597,7 +2636,7 @@ function observeRevealItems() {
         '<td style="padding:12px 10px; text-align:center; font-weight:700; color:var(--emerald-bright);">' + growthPctSign + y.growthPct + '%</td>';
       tbody.appendChild(tr);
     });
-
+    ensureSilkPrismLayers();
 
     // Yearly Charts - Continuous Spline Graphs
     var labels = ys.map(function(y) { return y.year; });
@@ -2665,6 +2704,7 @@ function observeRevealItems() {
         labels: labels,
         datasets: [{
           label: 'Wealth Added in Year',
+          tooltipFormat: 'signedCurrency',
           data: ys.map(function(y) { return y.totalAdded; }),
           backgroundColor: ys.map(function(y) {
             return y.totalAdded >= 0 ? 'rgba(52, 211, 153, 0.85)' : 'rgba(251, 113, 133, 0.85)';
@@ -2703,20 +2743,22 @@ function observeRevealItems() {
     var years = parseInt(document.getElementById('sim-years').value, 10) || 5;
     var monthlyStart = parseFloat(document.getElementById('sim-monthly').value) || 75000;
     var stepUpPct = parseFloat(document.getElementById('sim-stepup').value) || 0;
-    var annualRatePct = parseFloat(document.getElementById('sim-rate').value) || 11.5;
+    var rawRate = parseFloat(document.getElementById('sim-rate').value);
+    var annualRatePct = isNaN(rawRate) ? 11.5 : rawRate;
 
     document.getElementById('val-sim-years').innerText = years + (years === 1 ? ' Year' : ' Years');
     document.getElementById('val-sim-monthly').innerText = formatIndian(monthlyStart, false) + ' / mo';
     document.getElementById('val-sim-stepup').innerText = stepUpPct + '% / yr';
     document.getElementById('val-sim-rate').innerText = annualRatePct + '% / yr';
 
-    var startYear = new Date(APP_STATE.latest.monthIso).getFullYear();
+    var startYear = parseIsoMonth(APP_STATE.latest.monthIso).year;
     var targetYear = startYear + years;
     document.getElementById('sim-horizon-badge').innerText = startYear + ' → ' + targetYear;
     document.getElementById('sim-target-year-label').innerText = 'Projected Wealth in ' + targetYear;
 
     var currentWealth = APP_STATE.latest.net_worth;
-    var monthlyRate = (annualRatePct / 100) / 12;
+    // Effective monthly compound rate matching true annual CAGR
+    var monthlyRate = Math.pow(1 + (annualRatePct / 100), 1 / 12) - 1;
 
     var yearLabels = [String(startYear) + ' (Now)'];
     var baseSeries = [currentWealth];
@@ -2769,7 +2811,18 @@ function observeRevealItems() {
     document.getElementById('sim-total-contrib').innerText = formatIndian(cumulativeContrib, false);
     document.getElementById('sim-total-gain').innerText = '+' + formatIndian(cumulativeGain, false);
 
-    var ctxSim = document.getElementById('chart-simulator').getContext('2d');
+    var simCanvas = document.getElementById('chart-simulator');
+    if (CHART_SIMULATOR && CHART_SIMULATOR.canvas === simCanvas) {
+      CHART_SIMULATOR.data.labels = yearLabels;
+      CHART_SIMULATOR.data.datasets[0].data = baseSeries;
+      CHART_SIMULATOR.data.datasets[1].data = contribSeries;
+      CHART_SIMULATOR.data.datasets[2].data = gainSeries;
+      CHART_SIMULATOR.options.plugins.zoom = getChartZoomConfig(yearLabels);
+      CHART_SIMULATOR.update('none');
+      return;
+    }
+
+    var ctxSim = simCanvas.getContext('2d');
     if (CHART_SIMULATOR) CHART_SIMULATOR.destroy();
 
     CHART_SIMULATOR = new Chart(ctxSim, {
@@ -2779,6 +2832,7 @@ function observeRevealItems() {
         datasets: [
           {
             label: 'Starting Wealth',
+            tooltipFormat: 'currency',
             data: baseSeries,
             borderColor: '#0284C7',
             backgroundColor: 'rgba(2, 132, 199, 0.25)',
@@ -2789,6 +2843,7 @@ function observeRevealItems() {
           },
           {
             label: 'Savings Added',
+            tooltipFormat: 'currency',
             data: contribSeries,
             borderColor: '#38BDF8',
             backgroundColor: 'rgba(56, 189, 248, 0.25)',
@@ -2799,6 +2854,7 @@ function observeRevealItems() {
           },
           {
             label: 'Compounded Returns',
+            tooltipFormat: 'currency',
             data: gainSeries,
             borderColor: '#10B981',
             backgroundColor: 'rgba(16, 185, 129, 0.25)',
@@ -2824,8 +2880,6 @@ function observeRevealItems() {
       }
     });
     attachChartZoomReset(ctxSim.canvas, CHART_SIMULATOR);
-
-    renderMilestones();
   }
 
   function getCategoryCurrentValue(catKey) {
@@ -2880,7 +2934,7 @@ function observeRevealItems() {
             '<div style="font-size:10px; font-weight:800; text-transform:uppercase; color:var(--cyan-core); letter-spacing:0.7px;">' + catName + '</div>' +
             '<div style="font-size:14.5px; font-weight:800; color:#FFF; margin-top:2px;">' + escapeHtml(ms.title) + '</div>' +
           '</div>' +
-          '<button type="button" class="btn-subtle" style="padding:4px 8px; font-size:11px;" onclick="removeMilestone(\'' + ms.id + '\')">✕</button>' +
+          '<button type="button" class="btn-subtle" style="padding:4px 8px; font-size:11px;" data-ms-id="' + escapeHtml(ms.id) + '" onclick="removeMilestone(this.dataset.msId)" aria-label="Delete milestone">✕</button>' +
         '</div>' +
         '<div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:4px;">' +
           '<span class="mono-num" style="font-size:16px; font-weight:800; color:var(--emerald-bright);">' + formatIndian(curVal, false) + '</span>' +
@@ -2914,26 +2968,39 @@ function observeRevealItems() {
       target: target
     };
 
+    var prevList = APP_STATE.milestones.slice();
     APP_STATE.milestones.push(newMs);
     document.getElementById('ms-in-title').value = '';
     document.getElementById('ms-in-target').value = '';
     toggleAddMilestoneForm();
     renderMilestones();
-    persistMilestonesToCloud();
+    persistMilestonesToCloud(prevList);
   }
 
   function removeMilestone(id) {
     if (!APP_STATE) return;
+    var prevList = APP_STATE.milestones.slice();
     APP_STATE.milestones = APP_STATE.milestones.filter(function(m) { return m.id !== id; });
     renderMilestones();
-    persistMilestonesToCloud();
+    persistMilestonesToCloud(prevList);
   }
 
-  function persistMilestonesToCloud() {
+  function persistMilestonesToCloud(prevList) {
     if (typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run
-        .withSuccessHandler(function() { showToast('Milestones updated'); })
-        .saveMilestones(APP_STATE.milestones);
+        .withSuccessHandler(function(res) {
+          if (handleAuthError(res)) return;
+          if (res && res.milestones && APP_STATE) APP_STATE.milestones = res.milestones;
+          showToast('Milestones updated');
+        })
+        .withFailureHandler(function(err) {
+          if (prevList && APP_STATE) {
+            APP_STATE.milestones = prevList;
+            renderMilestones();
+          }
+          showToast('Failed to save milestones: ' + err);
+        })
+        .saveMilestones(APP_STATE.milestones, VAULT_SESSION_TOKEN);
     }
   }
 
@@ -3055,7 +3122,15 @@ function observeRevealItems() {
     gridEl.innerHTML = html;
   }
 
+  var FORM_DIRTY = false;
+  function markFormDirty() { FORM_DIRTY = true; }
+  function confirmDiscardFormChanges() {
+    if (!FORM_DIRTY) return true;
+    return window.confirm('You have unsaved changes for this month. Discard them?');
+  }
+
   function selectPickerMonth(year, month) {
+    if (!confirmDiscardFormChanges()) return;
     var mStr = (month < 10 ? '0' : '') + month;
     setFormMonthValue(year + '-' + mStr);
     closeMonthPopover();
@@ -3063,6 +3138,7 @@ function observeRevealItems() {
   }
 
   function selectPickerToday() {
+    if (!confirmDiscardFormChanges()) return;
     var now = new Date();
     var y = now.getFullYear();
     var m = now.getMonth() + 1;
@@ -3073,6 +3149,7 @@ function observeRevealItems() {
   }
 
   function stepMonth(delta) {
+    if (!confirmDiscardFormChanges()) return;
     var curVal = document.getElementById('form-month').value;
     var y, m;
     if (curVal && curVal.length >= 7) {
@@ -3154,6 +3231,7 @@ function observeRevealItems() {
     document.getElementById('in-gold').value = rec.gold;
     document.getElementById('in-silver').value = rec.silver;
     document.getElementById('in-notes').value = rec.notes || '';
+    FORM_DIRTY = false;
   }
 
   function onFormMonthChange() {
@@ -3172,9 +3250,11 @@ function observeRevealItems() {
   }
 
   function resetFormToDefaults() {
+    if (!confirmDiscardFormChanges()) return;
     if (APP_STATE && APP_STATE.latest) {
       fillFormInputs(APP_STATE.latest);
       document.getElementById('in-notes').value = '';
+      FORM_DIRTY = false;
       recalcFormLive();
       showToast('Reset to previous month balances');
     }
@@ -3212,21 +3292,28 @@ function observeRevealItems() {
     }
   }
 
-  function recalcFormLive() {
+  function getPriorRecordForMonth(monthIso) {
+    if (!APP_STATE || !APP_STATE.records || !APP_STATE.records.length) return APP_STATE ? APP_STATE.latest : null;
+    var targetYm = String(monthIso || '').substring(0, 7);
+    var matchIdx = APP_STATE.records.findIndex(function(r) {
+      return r.monthIso && r.monthIso.substring(0, 7) === targetYm;
+    });
+    if (matchIdx > 0) return APP_STATE.records[matchIdx - 1];
+    if (matchIdx === 0) return APP_STATE.records[0];
+    // Backfilling a new month: pick the closest chronologically earlier record
+    var prior = null;
+    for (var i = 0; i < APP_STATE.records.length; i++) {
+      var r = APP_STATE.records[i];
+      if (r.monthIso && r.monthIso.substring(0, 7) < targetYm) prior = r;
+    }
+    return prior || APP_STATE.records[0];
+  }
+
+  function recalcFormLive(isUserInput) {
+    if (isUserInput) FORM_DIRTY = true;
     if (!APP_STATE || !APP_STATE.latest) return;
     var f = getFormValues();
-    var prev = APP_STATE.latest;
-    if (APP_STATE.records && APP_STATE.records.length > 0 && f.month) {
-      var targetYm = f.month.substring(0, 7);
-      var matchIdx = APP_STATE.records.findIndex(function(r) {
-        return r.monthIso && r.monthIso.substring(0, 7) === targetYm;
-      });
-      if (matchIdx > 0) {
-        prev = APP_STATE.records[matchIdx - 1];
-      } else if (matchIdx === 0) {
-        prev = APP_STATE.records[0];
-      }
-    }
+    var prev = getPriorRecordForMonth(f.month) || APP_STATE.latest;
 
     updateDiffLabel('diff-hdfcSav', f.hdfc_sav, prev.hdfc_sav);
     updateDiffLabel('diff-hdfcDep', f.hdfc_dep, prev.hdfc_dep);
@@ -3267,6 +3354,16 @@ function observeRevealItems() {
 
   function submitMonthlyForm() {
     var f = getFormValues();
+    var prior = getPriorRecordForMonth(f.month);
+    if (prior) {
+      var newTotal = f.hdfc_sav + f.hdfc_dep + f.sbi_sav + f.sbi_dep + f.sbi_ppf + f.epf + f.mf + f.gold + f.silver;
+      if (prior.net_worth > 0 && newTotal < prior.net_worth * 0.5) {
+        if (!window.confirm('Heads up: total wealth dropped >50% vs ' + formatMonthLabel(prior.monthIso) + ' (' + formatIndian(prior.net_worth, false) + ' → ' + formatIndian(newTotal, false) + '). Save anyway?')) {
+          return;
+        }
+      }
+    }
+
     var btn = document.getElementById('btn-save');
     btn.disabled = true;
     btn.classList.add('is-saving');
@@ -3279,8 +3376,10 @@ function observeRevealItems() {
           btn.disabled = false;
           btn.classList.remove('is-saving');
           btn.innerText = 'Save Snapshot';
-          showToast('Saved ' + f.month.substring(0, 7) + ' to portfolio');
           stopLoadingHologram();
+          if (handleAuthError(updatedData)) return;
+          FORM_DIRTY = false;
+          showToast('Saved ' + f.month.substring(0, 7) + ' to portfolio');
           loadStateData(updatedData);
           switchView('dashboard');
         })
@@ -3291,15 +3390,45 @@ function observeRevealItems() {
           showToast('Error saving snapshot: ' + err);
           stopLoadingHologram();
         })
-        .saveRecord(f);
+        .saveRecord(f, VAULT_SESSION_TOKEN);
+    } else {
+      setTimeout(function() {
+        btn.disabled = false;
+        btn.classList.remove('is-saving');
+        btn.innerText = 'Save Snapshot';
+        stopLoadingHologram();
+        showToast('Offline preview — changes not saved to cloud');
+      }, 400);
     }
   }
 
   /* ==========================================================================
      9. VIEW 5: MONTHLY HISTORY
      ========================================================================== */
+  function renderHistoryYearFilters(data) {
+    var container = document.getElementById('history-year-filters');
+    if (!container) return;
+    var yearsMap = {};
+    (data.records || []).forEach(function(r) {
+      if (r.year) yearsMap[r.year] = true;
+    });
+    var years = Object.keys(yearsMap).sort().reverse();
+    if (CURRENT_YEAR_FILTER !== 'all' && !yearsMap[CURRENT_YEAR_FILTER]) {
+      CURRENT_YEAR_FILTER = 'all';
+    }
+    var html = '<button type="button" class="segment-btn' + (CURRENT_YEAR_FILTER === 'all' ? ' active' : '') + '" data-year="all" onclick="filterHistory(\'all\', this)">All</button>';
+    years.forEach(function(y) {
+      html += '<button type="button" class="segment-btn' + (CURRENT_YEAR_FILTER === y ? ' active' : '') + '" data-year="' + escapeHtml(y) + '" onclick="filterHistory(this.dataset.year, this)">' + escapeHtml(y) + '</button>';
+    });
+    container.innerHTML = html;
+    var activeBtn = container.querySelector('.segment-btn.active');
+    if (activeBtn) repositionSegmentGlider(activeBtn, false);
+  }
+
   function renderHistory(data) {
+    renderHistoryYearFilters(data);
     var listEl = document.getElementById('history-records-list');
+    if (!listEl) return;
     listEl.innerHTML = '';
 
     var records = data.records.slice().reverse();
@@ -3352,8 +3481,8 @@ function observeRevealItems() {
           '</div>' +
         '</div>';
       listEl.appendChild(card);
-      ensureSilkPrismLayers();
     });
+    ensureSilkPrismLayers();
   }
 
   function filterHistory(year, btn) {
@@ -3546,7 +3675,7 @@ function observeRevealItems() {
 
     APP_STATE.records.push(rec);
     APP_STATE.records.sort(function(a, b) {
-      return new Date(a.monthIso) - new Date(b.monthIso);
+      return String(a.monthIso).localeCompare(String(b.monthIso));
     });
 
     recalculateAppStateMetrics();
@@ -3556,6 +3685,7 @@ function observeRevealItems() {
 
   function commitPendingDeletionNow() {
     if (!PENDING_DELETION) return;
+    var deletedRec = PENDING_DELETION.record;
     var monthIso = PENDING_DELETION.monthIso;
     var label = PENDING_DELETION.label;
 
@@ -3570,34 +3700,79 @@ function observeRevealItems() {
       google.script.run
         .withSuccessHandler(function(updatedData) {
           stopLoadingHologram();
+          if (handleAuthError(updatedData)) return;
           loadStateData(updatedData);
         })
         .withFailureHandler(function(err) {
           stopLoadingHologram();
-          showToast('Error syncing delete: ' + err);
+          if (APP_STATE && APP_STATE.records && deletedRec) {
+            APP_STATE.records.push(deletedRec);
+            APP_STATE.records.sort(function(a, b) { return String(a.monthIso).localeCompare(String(b.monthIso)); });
+            recalculateAppStateMetrics();
+            refreshActiveViewsAfterRecordChange();
+          }
+          showToast('Delete failed (restored ' + label + '): ' + err);
         })
-        .deleteRecord(monthIso);
+        .deleteRecord(monthIso, VAULT_SESSION_TOKEN);
     }
   }
 
-  window.addEventListener('beforeunload', function() {
+  window.addEventListener('beforeunload', function(e) {
     if (PENDING_DELETION) {
-      commitPendingDeletionNow();
+      e.preventDefault();
+      e.returnValue = '';
     }
   });
 
   function recalculateAppStateMetrics() {
-    if (!APP_STATE || !APP_STATE.records || APP_STATE.records.length === 0) return;
+    if (!APP_STATE || !APP_STATE.records) return;
     var records = APP_STATE.records;
+    if (records.length === 0) {
+      APP_STATE.latest = null;
+      if (APP_STATE.summary) {
+        APP_STATE.summary.netWorth = 0;
+        APP_STATE.summary.monthlyChange = 0;
+        APP_STATE.summary.monthlyChangePct = 0;
+        APP_STATE.summary.marketWealth = 0;
+        APP_STATE.summary.bankBalance = 0;
+        APP_STATE.summary.epf = 0;
+        APP_STATE.summary.marketShare = '0.0%';
+        APP_STATE.summary.bankShare = '0.0%';
+        APP_STATE.summary.epfShare = '0.0%';
+      }
+      return;
+    }
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      var p = i > 0 ? records[i - 1] : null;
+      r.monthlyChange = p ? (r.net_worth - p.net_worth) : 0;
+      r.monthlyChangePct = (p && p.net_worth > 0) ? Number(((r.monthlyChange / p.net_worth) * 100).toFixed(2)) : 0;
+      r.marketChange = p ? (r.total_market - p.total_market) : 0;
+      r.marketChangePct = (p && p.total_market > 0) ? Number(((r.marketChange / p.total_market) * 100).toFixed(2)) : 0;
+      r.bankChange = p ? (r.total_bank - p.total_bank) : 0;
+      r.bankChangePct = (p && p.total_bank > 0) ? Number(((r.bankChange / p.total_bank) * 100).toFixed(2)) : 0;
+      r.epfChange = p ? (r.epf - p.epf) : 0;
+      r.epfChangePct = (p && p.epf > 0) ? Number(((r.epfChange / p.epf) * 100).toFixed(2)) : 0;
+    }
     var latest = records[records.length - 1];
     APP_STATE.latest = latest;
     if (APP_STATE.summary) {
-      APP_STATE.summary.netWorth = latest.net_worth;
-      APP_STATE.summary.monthlyChange = latest.monthlyChange || 0;
-      APP_STATE.summary.monthlyChangePct = latest.monthlyChangePct || 0;
+      var nw = latest.net_worth || 0;
+      APP_STATE.summary.netWorth = nw;
+      APP_STATE.summary.monthlyChange = latest.monthlyChange;
+      APP_STATE.summary.monthlyChangePct = latest.monthlyChangePct;
       APP_STATE.summary.marketWealth = latest.total_market;
+      APP_STATE.summary.marketChange = latest.marketChange;
+      APP_STATE.summary.marketChangePct = latest.marketChangePct;
       APP_STATE.summary.bankBalance = latest.total_bank;
+      APP_STATE.summary.bankChange = latest.bankChange;
+      APP_STATE.summary.bankChangePct = latest.bankChangePct;
       APP_STATE.summary.epf = latest.epf;
+      APP_STATE.summary.epfChange = latest.epfChange;
+      APP_STATE.summary.epfChangePct = latest.epfChangePct;
+      APP_STATE.summary.marketShare = nw > 0 ? ((latest.total_market / nw) * 100).toFixed(1) + '%' : '0.0%';
+      APP_STATE.summary.bankShare = nw > 0 ? ((latest.total_bank / nw) * 100).toFixed(1) + '%' : '0.0%';
+      APP_STATE.summary.epfShare = nw > 0 ? ((latest.epf / nw) * 100).toFixed(1) + '%' : '0.0%';
     }
   }
 
@@ -3709,6 +3884,7 @@ function observeRevealItems() {
     var label = formatMonthLabel(monthIso);
 
     var rec = APP_STATE.records.find(function(r) { return r.monthIso === monthIso; });
+    var prevNote = rec ? (rec.notes || '') : '';
     if (rec) {
       rec.notes = txt;
     }
@@ -3720,31 +3896,40 @@ function observeRevealItems() {
 
     closeNoteModal();
     refreshActiveViewsAfterRecordChange();
-    showToast('Note updated for ' + label);
+    showToast('Saving note for ' + label + '...');
     startLoadingHologram();
 
     if (typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run
         .withSuccessHandler(function(updatedData) {
           stopLoadingHologram();
+          if (handleAuthError(updatedData)) return;
+          showToast('Note updated for ' + label);
           loadStateData(updatedData);
         })
         .withFailureHandler(function(err) {
           stopLoadingHologram();
-          showToast('Failed to save note: ' + err);
+          if (rec) rec.notes = prevNote;
+          if (APP_STATE && APP_STATE.latest && APP_STATE.latest.monthIso === monthIso) {
+            APP_STATE.latest.notes = prevNote;
+            var inNotes2 = document.getElementById('in-notes');
+            if (inNotes2) inNotes2.value = prevNote;
+          }
+          refreshActiveViewsAfterRecordChange();
+          showToast('Failed to save note (reverted): ' + err);
         })
-        .updateRecordNote(monthIso, txt);
+        .updateRecordNote(monthIso, txt, VAULT_SESSION_TOKEN);
     }
   }
 
   function formatMonthLabel(iso) {
-    var d = new Date(iso);
+    var p = parseIsoMonth(iso);
     var m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    return m[d.getMonth()] + ' ' + d.getFullYear();
+    return (m[p.month - 1] || '') + ' ' + p.year;
   }
 
   function escapeHtml(str) {
-    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   /* ==========================================================================
@@ -3771,11 +3956,6 @@ function observeRevealItems() {
     if (!canvas) return;
 
     canvas.removeAttribute('width');
-    canvas.removeAttribute('height');
-    canvas.style.width = '';
-    canvas.style.height = '';
-
-    // Set title and build persistent controls track('width');
     canvas.removeAttribute('height');
     canvas.style.width = '';
     canvas.style.height = '';
@@ -3855,20 +4035,6 @@ function observeRevealItems() {
     if (canvas) {
       buildFullViewChart(canvas);
     }
-  }
-
-  function setFullViewFilter(filterVal) {
-    FULLVIEW_SUB_FILTER = filterVal;
-    var controls = document.getElementById('fullview-header-controls');
-    if (controls) {
-      var btn = controls.querySelector('.segment-btn[data-val="' + filterVal + '"]');
-      if (btn) {
-        handleFullViewFilterClick(btn);
-        return;
-      }
-    }
-    var canvas = document.getElementById('chart-fullview-canvas');
-    if (canvas) buildFullViewChart(canvas);
   }
 
   var IS_FULLVIEW_ROTATED = false;
@@ -4065,6 +4231,7 @@ function observeRevealItems() {
         },
         {
           label: 'Compounding Trend',
+          tooltipFormat: 'currency',
           data: trendData,
           borderColor: 'rgba(56, 189, 248, 0.40)',
           borderWidth: 1.8,
@@ -4082,6 +4249,7 @@ function observeRevealItems() {
       datasets = [
         {
           label: 'Total Net Worth',
+          tooltipFormat: 'currency',
           data: cd.netWorth,
           borderColor: '#38BDF8',
           backgroundColor: grad,
@@ -4093,6 +4261,7 @@ function observeRevealItems() {
         },
         {
           label: 'Compounding Trend',
+          tooltipFormat: 'currency',
           data: trendData,
           borderColor: 'rgba(56, 189, 248, 0.40)',
           borderWidth: 1.8,
@@ -4188,6 +4357,7 @@ function observeRevealItems() {
       datasets = [
         {
           label: 'Nifty 50 Benchmark',
+          tooltipFormat: 'points',
           data: rx.niftyRaw,
           borderColor: '#38BDF8',
           borderWidth: 2.0,
@@ -4199,6 +4369,7 @@ function observeRevealItems() {
         },
         {
           label: 'My Mutual Funds',
+          tooltipFormat: 'currency',
           data: rx.mfRaw,
           borderColor: '#10B981', // Money invested in Nifty / MF is GREEN
           backgroundColor: 'rgba(16, 185, 129, 0.15)',
@@ -4244,6 +4415,7 @@ function observeRevealItems() {
       datasets = [
         {
           label: 'Gold Rate (₹ / 10g)',
+          tooltipFormat: 'goldRate',
           data: rx.goldBenchRaw,
           borderColor: '#FB923C',
           borderWidth: 2.0,
@@ -4255,6 +4427,7 @@ function observeRevealItems() {
         },
         {
           label: 'My Gold Holdings',
+          tooltipFormat: 'currency',
           data: rx.goldHoldingRaw,
           borderColor: '#FACC15',
           backgroundColor: 'rgba(250, 204, 21, 0.12)',
@@ -4300,6 +4473,7 @@ function observeRevealItems() {
       datasets = [
         {
           label: 'Silver Rate (₹ / 1kg)',
+          tooltipFormat: 'silverRate',
           data: rx.silverBenchRaw,
           borderColor: '#38BDF8',
           borderWidth: 2.0,
@@ -4311,6 +4485,7 @@ function observeRevealItems() {
         },
         {
           label: 'My Silver Holdings',
+          tooltipFormat: 'currency',
           data: rx.silverHoldingRaw,
           borderColor: '#E2E8F0',
           backgroundColor: 'rgba(226, 232, 240, 0.12)',
@@ -4358,6 +4533,7 @@ function observeRevealItems() {
       datasets = [
         {
           label: 'RBI Repo Rate Benchmark',
+          tooltipFormat: 'repoRate',
           data: repoData,
           borderColor: '#EC4899',
           borderWidth: 2.0,
@@ -4369,6 +4545,7 @@ function observeRevealItems() {
         },
         {
           label: 'Bank & Fixed Deposits',
+          tooltipFormat: 'currency',
           data: bankData,
           borderColor: '#F59E0B',
           backgroundColor: 'rgba(245, 158, 11, 0.12)',
@@ -4480,6 +4657,7 @@ function observeRevealItems() {
           datasets: [
             {
               label: 'Monthly Net Change',
+              tooltipFormat: 'signedCurrency',
               data: changes,
               backgroundColor: bgColors,
               borderColor: colors,
@@ -4489,6 +4667,7 @@ function observeRevealItems() {
             {
               type: 'line',
               label: '1Y Rolling Average',
+              tooltipFormat: 'signedCurrency',
               data: rollingPace,
               borderColor: 'rgba(56, 189, 248, 0.40)',
               borderWidth: 1.8,
@@ -4550,6 +4729,7 @@ function observeRevealItems() {
           datasets: [
             {
               label: 'Monthly Net Change',
+              tooltipFormat: 'signedCurrency',
               data: changes,
               borderColor: '#38BDF8',
               borderWidth: 3,
@@ -4564,6 +4744,7 @@ function observeRevealItems() {
             },
             {
               label: '1Y Rolling Average',
+              tooltipFormat: 'signedCurrency',
               data: rollingPace,
               borderColor: 'rgba(56, 189, 248, 0.40)',
               borderWidth: 1.8,
@@ -4626,6 +4807,11 @@ function observeRevealItems() {
       var fullviewBackdrop = document.getElementById('chart-fullview-backdrop');
       if (fullviewBackdrop && fullviewBackdrop.classList.contains('open')) {
         closeChartFullView();
+        return;
+      }
+      var detailBackdrop = document.getElementById('month-detail-backdrop');
+      if (detailBackdrop && detailBackdrop.classList.contains('open')) {
+        closeMonthDetailOverlay();
         return;
       }
       var noteBackdrop = document.getElementById('note-modal-backdrop');

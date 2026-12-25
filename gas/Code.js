@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * WEALTH & SAVINGS PORTFOLIO — MODULAR BACKEND ENGINE (Code.gs) - v102
+ * WEALTH & SAVINGS PORTFOLIO — MODULAR BACKEND ENGINE (Code.gs) - v103
  * ============================================================================
  */
 
@@ -94,15 +94,215 @@ var MARKET_BENCHMARKS = {
 };
 
 var DEFAULT_MILESTONES = [
-  { id: "ms-1", title: " ₹50L Total Wealth Club", category: "net_worth", target: 5000000 },
+  { id: "ms-1", title: "₹50L Total Wealth Club", category: "net_worth", target: 5000000 },
   { id: "ms-2", title: "Mutual Fund Core Target", category: "mf", target: 3000000 },
   { id: "ms-3", title: "Gold & Silver Bullion Shield", category: "precious", target: 600000 },
   { id: "ms-4", title: "EPF Pillar", category: "epf", target: 500000 }
 ];
 
-var RUPEE_FORMAT = '[$\u20B9][>9999999]##\\,##\\,##\\,##0.00;[$\u20B9][>99999]##\\,##\\,##0.00;[$\u20B9]##,##0.00';
-var CHANGE_FORMAT = '[>99999]+[$\u20B9]##\\,##\\,##0.00;[<0]-[$\u20B9]##,##0.00;+[$\u20B9]##,##0.00';
+var RUPEE_FORMAT = '[$\u20B9]#,##0.00;-[$\u20B9]#,##0.00;[$\u20B9]0.00';
+var CHANGE_FORMAT = '+[$\u20B9]#,##0.00;-[$\u20B9]#,##0.00;[$\u20B9]0.00';
 var DATE_FORMAT = 'yyyy-mm-dd';
+
+/**
+ * ============================================================================
+ * SERVER-SIDE SECURITY VAULT (Salted SHA-256 + CacheService Session Tokens)
+ * Zero plaintext PIN stored in client or server source code.
+ * To rotate PIN manually, run setVaultPin("NEW6DIGIT") from Apps Script Editor.
+ * ============================================================================
+ */
+var VAULT_PIN_SALT_SEED = "1cd30aa2894696d4ea9ad00381a61d19";
+var VAULT_PIN_HASH_SEED = "9b664bb0416d0a4678ba447325f76e3be5b39a7bceef31610d205d36e8419b72";
+var VAULT_SESSION_TTL_SEC = 21600; // 6 hours
+var VAULT_MAX_ATTEMPTS = 5;
+var VAULT_LOCKOUT_SHORT_MS = 60000;   // 60 seconds after 5 failures
+var VAULT_LOCKOUT_LONG_MS = 300000;   // 5 minutes after 10+ failures
+var ALLOWED_MILESTONE_CATS = {
+  net_worth: true, mf: true, total_market: true, precious: true,
+  gold: true, silver: true, total_bank: true, epf: true, sbi_ppf: true
+};
+
+function computePinHash_(salt, pin) {
+  var bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(salt) + ":" + String(pin),
+    Utilities.Charset.UTF_8
+  );
+  var hex = "";
+  for (var i = 0; i < bytes.length; i++) {
+    var b = (bytes[i] < 0) ? (bytes[i] + 256) : bytes[i];
+    hex += ("0" + b.toString(16)).slice(-2);
+  }
+  return hex;
+}
+
+function constantTimeEqual_(a, b) {
+  a = String(a || "");
+  b = String(b || "");
+  if (a.length !== b.length) return false;
+  var diff = 0;
+  for (var i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function getVaultConfig_() {
+  var props = PropertiesService.getScriptProperties();
+  var salt = props.getProperty("VAULT_PIN_SALT");
+  var hash = props.getProperty("VAULT_PIN_HASH");
+  var epoch = props.getProperty("VAULT_SESSION_EPOCH") || "1";
+  if (!salt || !hash) {
+    salt = VAULT_PIN_SALT_SEED;
+    hash = VAULT_PIN_HASH_SEED;
+    try {
+      props.setProperties({
+        VAULT_PIN_SALT: salt,
+        VAULT_PIN_HASH: hash,
+        VAULT_SESSION_EPOCH: epoch
+      });
+    } catch (e) {}
+  }
+  return { salt: salt, hash: hash, epoch: epoch };
+}
+
+function setVaultPin(newPin) {
+  var pinStr = String(newPin || "").trim();
+  if (!/^\d{6}$/.test(pinStr)) {
+    throw new Error("PIN must be exactly 6 digits.");
+  }
+  var props = PropertiesService.getScriptProperties();
+  var newSalt = Utilities.getUuid().replace(/-/g, "");
+  var newHash = computePinHash_(newSalt, pinStr);
+  var nextEpoch = String(Number(props.getProperty("VAULT_SESSION_EPOCH") || "1") + 1);
+  props.setProperties({
+    VAULT_PIN_SALT: newSalt,
+    VAULT_PIN_HASH: newHash,
+    VAULT_SESSION_EPOCH: nextEpoch
+  });
+  return { ok: true, message: "PIN updated and prior sessions invalidated." };
+}
+
+function verifyVaultPin(pin) {
+  var cache = CacheService.getScriptCache();
+  var now = Date.now();
+  var lockUntil = Number(cache.get("VAULT_LOCKOUT_UNTIL") || "0");
+  if (lockUntil > now) {
+    var waitSec = Math.ceil((lockUntil - now) / 1000);
+    return {
+      ok: false,
+      locked: true,
+      retryAfterSec: waitSec,
+      message: "Too many attempts • Try again in " + waitSec + "s"
+    };
+  }
+
+  var pinStr = String(pin || "").trim();
+  if (!/^\d{6}$/.test(pinStr)) {
+    return { ok: false, locked: false, message: "PIN must be 6 digits" };
+  }
+
+  var cfg = getVaultConfig_();
+  var computed = computePinHash_(cfg.salt, pinStr);
+  if (constantTimeEqual_(computed, cfg.hash)) {
+    cache.remove("VAULT_FAIL_COUNT");
+    cache.remove("VAULT_LOCKOUT_UNTIL");
+    var token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
+    cache.put("VT_" + token, JSON.stringify({ epoch: cfg.epoch, createdAt: now }), VAULT_SESSION_TTL_SEC);
+    return { ok: true, token: token, expiresInSec: VAULT_SESSION_TTL_SEC };
+  }
+
+  var fails = Number(cache.get("VAULT_FAIL_COUNT") || "0") + 1;
+  cache.put("VAULT_FAIL_COUNT", String(fails), 900);
+  if (fails >= VAULT_MAX_ATTEMPTS) {
+    var durationMs = (fails >= 10) ? VAULT_LOCKOUT_LONG_MS : VAULT_LOCKOUT_SHORT_MS;
+    cache.put("VAULT_LOCKOUT_UNTIL", String(now + durationMs), Math.ceil(durationMs / 1000) + 5);
+    var sec = Math.ceil(durationMs / 1000);
+    return {
+      ok: false,
+      locked: true,
+      retryAfterSec: sec,
+      message: "Too many failed attempts • Locked for " + sec + "s"
+    };
+  }
+
+  var left = VAULT_MAX_ATTEMPTS - fails;
+  return {
+    ok: false,
+    locked: false,
+    attemptsLeft: left,
+    message: "Incorrect PIN • " + left + " attempt" + (left === 1 ? "" : "s") + " left"
+  };
+}
+
+function validateSessionToken_(token) {
+  if (!token || typeof token !== "string" || token.length < 32) return false;
+  var cache = CacheService.getScriptCache();
+  var raw = cache.get("VT_" + token);
+  if (!raw) return false;
+  try {
+    var parsed = JSON.parse(raw);
+    var cfg = getVaultConfig_();
+    return Boolean(parsed && parsed.epoch === cfg.epoch);
+  } catch (e) {
+    return false;
+  }
+}
+
+function authErrorResponse_() {
+  return { authError: true, message: "Session expired • Please enter PIN to unlock" };
+}
+
+function logoutVault(token) {
+  if (token && typeof token === "string") {
+    try { CacheService.getScriptCache().remove("VT_" + token); } catch (e) {}
+  }
+  return { ok: true };
+}
+
+function sanitizeSheetText_(val, maxLen) {
+  var s = String(val === null || val === undefined ? "" : val).trim();
+  if (maxLen && s.length > maxLen) s = s.substring(0, maxLen);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return s;
+}
+
+function parseIsoDateParts_(val) {
+  if (val instanceof Date) {
+    var iso = Utilities.formatDate(val, Session.getScriptTimeZone(), "yyyy-MM-dd");
+    var dp = iso.split("-");
+    return { year: Number(dp[0]), month: Number(dp[1]), day: Number(dp[2]), iso: iso.substring(0, 7) + "-01", ym: iso.substring(0, 7) };
+  }
+  var m = String(val || "").trim().match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
+  if (m) {
+    return { year: Number(m[1]), month: Number(m[2]), day: Number(m[3] || "1"), iso: m[1] + "-" + m[2] + "-01", ym: m[1] + "-" + m[2] };
+  }
+  var d = new Date(val);
+  if (isNaN(d.getTime())) return null;
+  var iso2 = Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  var dp2 = iso2.split("-");
+  return { year: Number(dp2[0]), month: Number(dp2[1]), day: Number(dp2[2]), iso: iso2.substring(0, 7) + "-01", ym: iso2.substring(0, 7) };
+}
+
+function validateRecordPayload_(p) {
+  if (!p || typeof p !== "object") throw new Error("Invalid record payload.");
+  var monthStr = String(p.month || "").trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(monthStr)) {
+    throw new Error("Invalid month format (expected YYYY-MM-01).");
+  }
+  var fields = ["hdfc_sav", "hdfc_dep", "sbi_sav", "sbi_dep", "sbi_ppf", "epf", "mf", "gold", "silver"];
+  var clean = { month: monthStr, notes: sanitizeSheetText_(p.notes || "", 2000) };
+  for (var i = 0; i < fields.length; i++) {
+    var k = fields[i];
+    var n = Number(p[k]);
+    if (!isFinite(n) || n < 0) {
+      throw new Error("Invalid numeric value for " + k + ".");
+    }
+    clean[k] = Number(n.toFixed(2));
+  }
+  return clean;
+}
+
 
 /**
  * WEB APP ENTRYPOINT (Uses Modular HTML Templates)
@@ -125,7 +325,7 @@ function include(filename) {
 /**
  * GET OR SAVE CUSTOM MILESTONES IN CLOUD PROPERTIES
  */
-function getMilestones() {
+function getMilestones_() {
   try {
     var props = PropertiesService.getScriptProperties();
     var raw = props.getProperty("USER_MILESTONES_V1");
@@ -137,16 +337,51 @@ function getMilestones() {
   return DEFAULT_MILESTONES;
 }
 
-function saveMilestones(milestonesList) {
-  var props = PropertiesService.getScriptProperties();
-  props.setProperty("USER_MILESTONES_V1", JSON.stringify(milestonesList || []));
-  return getMilestones();
+function getMilestones(token) {
+  if (!validateSessionToken_(token)) return authErrorResponse_();
+  return getMilestones_();
+}
+
+function saveMilestones(milestonesList, token) {
+  if (!validateSessionToken_(token)) return authErrorResponse_();
+  if (!Array.isArray(milestonesList)) throw new Error("Invalid milestones list.");
+  if (milestonesList.length > 50) throw new Error("Too many milestones (max 50).");
+
+  var clean = [];
+  for (var i = 0; i < milestonesList.length; i++) {
+    var m = milestonesList[i];
+    if (!m || typeof m !== "object") continue;
+    var title = String(m.title || "").trim().substring(0, 120);
+    var cat = String(m.category || "net_worth");
+    var target = Number(m.target);
+    if (!title || !ALLOWED_MILESTONE_CATS[cat] || !isFinite(target) || target <= 0) continue;
+    clean.push({
+      id: String(m.id || ("ms-" + Date.now() + "-" + i)).replace(/[^a-zA-Z0-9_-]/g, "").substring(0, 48),
+      title: title,
+      category: cat,
+      target: Number(target.toFixed(2))
+    });
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    PropertiesService.getScriptProperties().setProperty("USER_MILESTONES_V1", JSON.stringify(clean));
+    return { ok: true, milestones: clean };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /**
  * FETCHES COMPLETE PORTFOLIO DATA, YEARLY SUMMARIES, AND MARKET REACTION DATA
  */
-function getInitialData() {
+function getInitialData(token) {
+  if (!validateSessionToken_(token)) return authErrorResponse_();
+  return buildPortfolioData_();
+}
+
+function buildPortfolioData_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName("Portfolio_Data");
 
@@ -183,11 +418,12 @@ function getInitialData() {
     var dtVal = r[0];
     if (!dtVal) continue;
 
-    var d = new Date(dtVal);
-    var dIso = Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy-MM-01");
-    var ymKey = dIso.substring(0, 7);
-    var yearStr = String(d.getFullYear());
-    var label = monthNames[d.getMonth()] + " '" + yearStr.substring(2);
+    var dp = parseIsoDateParts_(dtVal);
+    if (!dp) continue;
+    var dIso = dp.iso;
+    var ymKey = dp.ym;
+    var yearStr = String(dp.year);
+    var label = monthNames[dp.month - 1] + " '" + yearStr.substring(2);
 
     var hdfc_sav = Number(r[1]) || 0;
     var hdfc_dep = Number(r[2]) || 0;
@@ -204,21 +440,22 @@ function getInitialData() {
     var total_market = Number(r[11]) || (mf + gold + silver);
 
     var net_worth = Number(r[12]) || (total_bank + epf + total_market);
-    var prevNw = (i > 0) ? records[i - 1].net_worth : 0;
-    var monthlyChange = (i > 0) ? (net_worth - prevNw) : 0;
+    var prevRec = (records.length > 0) ? records[records.length - 1] : null;
+    var prevNw = prevRec ? prevRec.net_worth : 0;
+    var monthlyChange = prevRec ? (net_worth - prevNw) : 0;
     var monthlyChangePct = (prevNw > 0) ? Number(((monthlyChange / prevNw) * 100).toFixed(2)) : 0;
     var notes = String(r[14] || "");
 
-    var prevMarket = (i > 0) ? records[i - 1].total_market : 0;
-    var marketChange = (i > 0) ? (total_market - prevMarket) : 0;
+    var prevMarket = prevRec ? prevRec.total_market : 0;
+    var marketChange = prevRec ? (total_market - prevMarket) : 0;
     var marketChangePct = (prevMarket > 0) ? Number(((marketChange / prevMarket) * 100).toFixed(2)) : 0;
 
-    var prevBank = (i > 0) ? records[i - 1].total_bank : 0;
-    var bankChange = (i > 0) ? (total_bank - prevBank) : 0;
+    var prevBank = prevRec ? prevRec.total_bank : 0;
+    var bankChange = prevRec ? (total_bank - prevBank) : 0;
     var bankChangePct = (prevBank > 0) ? Number(((bankChange / prevBank) * 100).toFixed(2)) : 0;
 
-    var prevEpf = (i > 0) ? records[i - 1].epf : 0;
-    var epfChange = (i > 0) ? (epf - prevEpf) : 0;
+    var prevEpf = prevRec ? prevRec.epf : 0;
+    var epfChange = prevRec ? (epf - prevEpf) : 0;
     var epfChangePct = (prevEpf > 0) ? Number(((epfChange / prevEpf) * 100).toFixed(2)) : 0;
 
     var rec = {
@@ -266,13 +503,7 @@ function getInitialData() {
     silverBenchRaw.push(bench.silver);
   }
 
-  // Helper to safely find the initial baseline non-zero figure for indexed trajectory
-  function findBaseVal(arr) {
-    for (var i = 0; i < arr.length; i++) {
-      if (arr[i] && arr[i] > 0) return arr[i];
-    }
-    return 1;
-  }
+
 
   // If latest recorded month is missing from Market_Benchmarks, auto-fetch and update benchmarks
   if (records.length > 0) {
@@ -291,25 +522,16 @@ function getInitialData() {
     }
   }
 
-  var baseNW = findBaseVal(netWorthArr);
-  var baseMf = findBaseVal(mfArr);
-  var baseGoldHolding = findBaseVal(goldArr);
-  var baseSilverHolding = findBaseVal(silverArr);
-  var baseNifty = niftyRaw[0] || 1;
-  var baseGoldBench = goldBenchRaw[0] || 1;
-  var baseSilverBench = silverBenchRaw[0] || 1;
-
   var repoRaw = [];
   for (var bIdx = 0; bIdx < records.length; bIdx++) {
-    var ymKey = records[bIdx].monthIso.substring(0, 7);
-    var bm = benchmarksMap[ymKey] || MARKET_BENCHMARKS[ymKey];
-    var rRate = (bm && bm.repo != null) ? Number(bm.repo) : 6.50;
+    var rYmKey = records[bIdx].monthIso.substring(0, 7);
+    var bm = benchmarksMap[rYmKey] || MARKET_BENCHMARKS[rYmKey];
+    var rRate = (bm && bm.repo != null) ? Number(bm.repo) : 5.50;
     repoRaw.push(rRate);
   }
 
   var reactionData = {
     labels: labels,
-    // Raw arrays for direct inspections and comparisons
     mfRaw: mfArr,
     goldHoldingRaw: goldArr,
     silverHoldingRaw: silverArr,
@@ -317,16 +539,7 @@ function getInitialData() {
     repoRaw: repoRaw,
     niftyRaw: niftyRaw,
     goldBenchRaw: goldBenchRaw,
-    silverBenchRaw: silverBenchRaw,
-    portfolioRaw: netWorthArr,
-    // Base-100 Indexed Trajectories
-    mfIndex: mfArr.map(function(v) { return Number(((v / baseMf) * 100).toFixed(1)); }),
-    niftyIndex: niftyRaw.map(function(v) { return Number(((v / baseNifty) * 100).toFixed(1)); }),
-    goldHoldingIndex: goldArr.map(function(v) { return Number(((v / baseGoldHolding) * 100).toFixed(1)); }),
-    goldRateIndex: goldBenchRaw.map(function(v) { return Number(((v / baseGoldBench) * 100).toFixed(1)); }),
-    silverHoldingIndex: silverArr.map(function(v) { return Number(((v / baseSilverHolding) * 100).toFixed(1)); }),
-    silverRateIndex: silverBenchRaw.map(function(v) { return Number(((v / baseSilverBench) * 100).toFixed(1)); }),
-    portfolioIndex: netWorthArr.map(function(v) { return Number(((v / baseNW) * 100).toFixed(1)); })
+    silverBenchRaw: silverBenchRaw
   };
 
   // Build Year-Wise Summary Data with Deep Metrics
@@ -378,11 +591,7 @@ function getInitialData() {
       ym.bestMonthPct = r.monthlyChangePct;
       ym.bestMonthLabel = r.label;
     }
-    if (r.monthlyChange <= ym.worstMonthGain) {
-      ym.worstMonthGain = r.monthlyChange;
-      ym.worstMonthPct = r.monthlyChangePct;
-      ym.worstMonthLabel = r.label;
-    }
+
     ym.monthlyRecords.push(r);
   });
 
@@ -417,9 +626,18 @@ function getInitialData() {
   var ytdAdded = nw - startOfYearNw;
   var ytdPct = startOfYearNw > 0 ? Number(((ytdAdded / startOfYearNw) * 100).toFixed(2)) : 0;
 
-  // YoY (1-Year Trailing): 12 months ago
-  var yoyIndex = records.length - 13;
-  var yoyNw = yoyIndex >= 0 ? records[yoyIndex].net_worth : startOfYearNw;
+  // YoY (1-Year Trailing): match exact same month 1 year prior
+  var yoyTargetIso = "";
+  if (latest) {
+    var lParts = latest.monthIso.split("-");
+    yoyTargetIso = (Number(lParts[0]) - 1) + "-" + lParts[1] + "-01";
+  }
+  var yoyRec = null;
+  for (var yIdx = records.length - 1; yIdx >= 0; yIdx--) {
+    if (records[yIdx].monthIso === yoyTargetIso) { yoyRec = records[yIdx]; break; }
+  }
+  if (!yoyRec && records.length >= 13) yoyRec = records[records.length - 13];
+  var yoyNw = yoyRec ? yoyRec.net_worth : startOfYearNw;
   var yoyAdded = nw - yoyNw;
   var yoyPct = yoyNw > 0 ? Number(((yoyAdded / yoyNw) * 100).toFixed(2)) : 0;
 
@@ -435,7 +653,7 @@ function getInitialData() {
     records: records,
     latest: latest,
     yearlySummary: yearlySummary,
-    milestones: getMilestones(),
+    milestones: getMilestones_(),
     summary: {
       netWorth: nw,
       marketWealth: mw,
@@ -457,7 +675,7 @@ function getInitialData() {
       marketShare: nw > 0 ? ((mw / nw) * 100).toFixed(1) + "%" : "0.0%",
       bankShare: nw > 0 ? ((bb / nw) * 100).toFixed(1) + "%" : "0.0%",
       epfShare: nw > 0 ? ((epfVal / nw) * 100).toFixed(1) + "%" : "0.0%",
-      avgRecentMonthly: Math.max(10000, avgRecentMonthly)
+      avgRecentMonthly: avgRecentMonthly
     },
     chartData: {
       labels: labels,
@@ -477,96 +695,104 @@ function getInitialData() {
 /**
  * SAVES A NEW OR EDITED MONTHLY ENTRY TO GOOGLE SHEETS
  */
-function saveRecord(p) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName("Portfolio_Data");
-  if (!sheet) {
-    sheet = setupStorageSheet();
-  }
+function saveRecord(p, token) {
+  if (!validateSessionToken_(token)) return authErrorResponse_();
+  var clean = validateRecordPayload_(p);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("Portfolio_Data");
+    if (!sheet) {
+      sheet = setupStorageSheet();
+    }
 
-  var lastRow = sheet.getLastRow();
-  var targetRow = lastRow + 1;
+    var lastRow = sheet.getLastRow();
+    var targetRow = lastRow + 1;
 
-  if (lastRow >= 2) {
-    var dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-    for (var i = 0; i < dates.length; i++) {
-      var d = dates[i][0];
-      if (d) {
-        var iso = Utilities.formatDate(new Date(d), Session.getScriptTimeZone(), "yyyy-MM-01");
-        if (iso === p.month) {
+    if (lastRow >= 2) {
+      var dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (var i = 0; i < dates.length; i++) {
+        var dp = parseIsoDateParts_(dates[i][0]);
+        if (dp && dp.iso === clean.month) {
           targetRow = i + 2;
           break;
         }
       }
     }
+
+    var rowVals = [[
+      clean.month,
+      clean.hdfc_sav,
+      clean.hdfc_dep,
+      clean.sbi_sav,
+      clean.sbi_dep,
+      clean.sbi_ppf,
+      "=SUM(B" + targetRow + ":F" + targetRow + ")",
+      clean.epf,
+      clean.mf,
+      clean.gold,
+      clean.silver,
+      "=SUM(I" + targetRow + ":K" + targetRow + ")",
+      "=G" + targetRow + "+H" + targetRow + "+L" + targetRow,
+      targetRow > 2 ? ("=M" + targetRow + "-M" + (targetRow - 1)) : 0,
+      clean.notes
+    ]];
+    sheet.getRange(targetRow, 1, 1, 15).setValues(rowVals);
+    formatStorageRow(sheet, targetRow);
+
+    if (sheet.getLastRow() >= 3) {
+      sheet.getRange(2, 1, sheet.getLastRow() - 1, 15).sort({ column: 1, ascending: true });
+      recalculateAllChangeFormulas(sheet);
+    }
+
+    try {
+      ensureBenchmarkForMonth(ss, clean.month.substring(0, 7), false);
+    } catch (benchErr) {
+      Logger.log("Notice: Market benchmark sync: " + benchErr);
+    }
+
+    SpreadsheetApp.flush();
+    return buildPortfolioData_();
+  } finally {
+    lock.releaseLock();
   }
-
-  sheet.getRange(targetRow, 1).setValue(p.month);
-  sheet.getRange(targetRow, 2).setValue(p.hdfc_sav);
-  sheet.getRange(targetRow, 3).setValue(p.hdfc_dep);
-  sheet.getRange(targetRow, 4).setValue(p.sbi_sav);
-  sheet.getRange(targetRow, 5).setValue(p.sbi_dep);
-  sheet.getRange(targetRow, 6).setValue(p.sbi_ppf);
-  sheet.getRange(targetRow, 7).setFormula("=SUM(B" + targetRow + ":F" + targetRow + ")");
-  sheet.getRange(targetRow, 8).setValue(p.epf);
-  sheet.getRange(targetRow, 9).setValue(p.mf);
-  sheet.getRange(targetRow, 10).setValue(p.gold);
-  sheet.getRange(targetRow, 11).setValue(p.silver);
-  sheet.getRange(targetRow, 12).setFormula("=SUM(I" + targetRow + ":K" + targetRow + ")");
-  sheet.getRange(targetRow, 13).setFormula("=G" + targetRow + "+H" + targetRow + "+L" + targetRow);
-
-  if (targetRow > 2) {
-    sheet.getRange(targetRow, 14).setFormula("=M" + targetRow + "-M" + (targetRow - 1));
-  } else {
-    sheet.getRange(targetRow, 14).setValue(0);
-  }
-
-  sheet.getRange(targetRow, 15).setValue(p.notes);
-  formatStorageRow(sheet, targetRow);
-
-  if (sheet.getLastRow() >= 3) {
-    sheet.getRange(2, 1, sheet.getLastRow() - 1, 15).sort({ column: 1, ascending: true });
-    recalculateAllChangeFormulas(sheet);
-  }
-
-  // Ensure Market Benchmark exists for this month (Auto-fetch if new)
-  try {
-    var ymKey = String(p.month).substring(0, 7);
-    ensureBenchmarkForMonth(ss, ymKey, false);
-  } catch (benchErr) {
-    Logger.log("Notice: Market benchmark sync: " + benchErr);
-  }
-
-  SpreadsheetApp.flush();
-  return getInitialData();
 }
 
 /**
  * DELETES A MONTHLY ENTRY FROM GOOGLE SHEETS
  */
-function deleteRecord(monthIso) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName("Portfolio_Data");
-  if (!sheet) return getInitialData();
+function deleteRecord(monthIso, token) {
+  if (!validateSessionToken_(token)) return authErrorResponse_();
+  var targetIso = String(monthIso || "").trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(targetIso)) {
+    throw new Error("Invalid month identifier.");
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("Portfolio_Data");
+    if (!sheet) return buildPortfolioData_();
 
-  var lastRow = sheet.getLastRow();
-  if (lastRow >= 2) {
-    var dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-    for (var i = 0; i < dates.length; i++) {
-      var d = dates[i][0];
-      if (d) {
-        var iso = Utilities.formatDate(new Date(d), Session.getScriptTimeZone(), "yyyy-MM-01");
-        if (iso === monthIso) {
+    var lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      var dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (var i = 0; i < dates.length; i++) {
+        var dp = parseIsoDateParts_(dates[i][0]);
+        if (dp && dp.iso === targetIso) {
           sheet.deleteRow(i + 2);
           break;
         }
       }
     }
-  }
 
-  recalculateAllChangeFormulas(sheet);
-  SpreadsheetApp.flush();
-  return getInitialData();
+    recalculateAllChangeFormulas(sheet);
+    SpreadsheetApp.flush();
+    return buildPortfolioData_();
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function recalculateAllChangeFormulas(sheet) {
@@ -675,27 +901,37 @@ function setupStorageSheet() {
 /**
  * UPDATES JUST THE NOTE FOR A SPECIFIC MONTH RECORD IN PORTFOLIO_DATA
  */
-function updateRecordNote(monthIso, noteText) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName("Portfolio_Data");
-  if (!sheet) return getInitialData();
+function updateRecordNote(monthIso, noteText, token) {
+  if (!validateSessionToken_(token)) return authErrorResponse_();
+  var targetIso = String(monthIso || "").trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])/.test(targetIso)) {
+    throw new Error("Invalid month identifier.");
+  }
+  var safeNote = sanitizeSheetText_(noteText || "", 2000);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("Portfolio_Data");
+    if (!sheet) return buildPortfolioData_();
 
-  var ymTarget = monthIso.substring(0, 7);
-  var lastRow = sheet.getLastRow();
-  if (lastRow >= 2) {
-    var dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-    for (var i = 0; i < dates.length; i++) {
-      var d = dates[i][0];
-      if (d) {
-        var iso = Utilities.formatDate(new Date(d), Session.getScriptTimeZone(), "yyyy-MM");
-        if (iso === ymTarget) {
-          sheet.getRange(i + 2, 15).setValue(noteText || "");
+    var ymTarget = targetIso.substring(0, 7);
+    var lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      var dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (var i = 0; i < dates.length; i++) {
+        var dp = parseIsoDateParts_(dates[i][0]);
+        if (dp && dp.ym === ymTarget) {
+          sheet.getRange(i + 2, 15).setValue(safeNote);
           break;
         }
       }
     }
+    SpreadsheetApp.flush();
+    return buildPortfolioData_();
+  } finally {
+    lock.releaseLock();
   }
-  return getInitialData();
 }
 
 function onOpen() {
@@ -799,8 +1035,8 @@ function formatBenchmarkRow(sheet, r) {
 
   sheet.getRange(r, 1).setNumberFormat("@").setHorizontalAlignment("center").setFontColor("#CBD5E1").setFontWeight("bold");
   sheet.getRange(r, 2).setNumberFormat("#,##0").setHorizontalAlignment("right").setFontColor("#38BDF8").setFontWeight("bold");
-  sheet.getRange(r, 3).setNumberFormat("[$\\u20B9]#,##0").setHorizontalAlignment("right").setFontColor("#FACC15").setFontWeight("bold");
-  sheet.getRange(r, 4).setNumberFormat("[$\\u20B9]#,##0").setHorizontalAlignment("right").setFontColor("#E2E8F0").setFontWeight("bold");
+  sheet.getRange(r, 3).setNumberFormat("[$\u20B9]#,##0").setHorizontalAlignment("right").setFontColor("#FACC15").setFontWeight("bold");
+  sheet.getRange(r, 4).setNumberFormat("[$\u20B9]#,##0").setHorizontalAlignment("right").setFontColor("#E2E8F0").setFontWeight("bold");
   sheet.getRange(r, 5).setNumberFormat("@").setHorizontalAlignment("left").setFontColor("#94A3B8");
   sheet.getRange(r, 6).setNumberFormat("@").setHorizontalAlignment("center").setFontColor("#64748B");
   sheet.setRowHeight(r, 26);
@@ -846,25 +1082,7 @@ function getMarketBenchmarksMap(ss) {
       var nifty = Number(data[i][1]) || 0;
       var gold = Number(data[i][2]) || 0;
       var silver = Number(data[i][3]) || 0;
-
-      // Auto-heal: If November 2026 was saved with the old October carried-forward value (<= 22650), update it immediately to the live rate
-      if (ymKey === "2026-11" && nifty <= 22650) {
-        nifty = 24537;
-        gold = 148255;
-        silver = 189957;
-        try {
-          sheet.getRange(i + 2, 2).setValue(nifty);
-          sheet.getRange(i + 2, 3).setValue(gold);
-          sheet.getRange(i + 2, 4).setValue(silver);
-          sheet.getRange(i + 2, 5).setValue("Live Market Benchmark");
-        } catch(e) {}
-      }
-
-      var repoRate = (MARKET_BENCHMARKS[ymKey] && MARKET_BENCHMARKS[ymKey].repo != null) ? MARKET_BENCHMARKS[ymKey].repo : 6.50;
-      if (data[i].length > 4 && data[i][4]) {
-        var pRate = parseFloat(data[i][4]);
-        if (!isNaN(pRate) && pRate > 0 && pRate < 30) repoRate = pRate;
-      }
+      var repoRate = (MARKET_BENCHMARKS[ymKey] && MARKET_BENCHMARKS[ymKey].repo != null) ? MARKET_BENCHMARKS[ymKey].repo : 5.50;
       if (ymKey && nifty > 0) {
         map[ymKey] = { nifty: nifty, gold: gold, silver: silver, repo: repoRate };
       }
@@ -881,14 +1099,17 @@ function getMarketBenchmarksMap(ss) {
  */
 function fetchLiveRepoRate() {
   try {
-    var res = UrlFetchApp.fetch("https://api.api-ninjas.com/v1/interestrate?country=India", {
-      headers: { "User-Agent": "Mozilla/5.0" },
-      muteHttpExceptions: true
-    });
-    if (res.getResponseCode() === 200) {
-      var parsed = JSON.parse(res.getContentText());
-      if (Array.isArray(parsed) && parsed[0] && parsed[0].rate_pct) {
-        return Number(parsed[0].rate_pct);
+    var apiKey = PropertiesService.getScriptProperties().getProperty("API_NINJAS_KEY");
+    if (apiKey) {
+      var res = UrlFetchApp.fetch("https://api.api-ninjas.com/v1/interestrate?country=India", {
+        headers: { "User-Agent": "Mozilla/5.0", "X-Api-Key": apiKey },
+        muteHttpExceptions: true
+      });
+      if (res.getResponseCode() === 200) {
+        var parsed = JSON.parse(res.getContentText());
+        if (Array.isArray(parsed) && parsed[0] && parsed[0].rate_pct) {
+          return Number(parsed[0].rate_pct);
+        }
       }
     }
   } catch(e) {}
@@ -909,9 +1130,9 @@ function fetchLiveMarketBenchmarks(sheet, targetRow) {
   // 1. Primary: Native Google Finance engine directly in Google Sheets (100% reliable, zero network/CORS blocks)
   if (sheet && targetRow) {
     try {
-      sheet.getRange(targetRow, 2).setFormula('=IFERROR(GOOGLEFINANCE("INDEXNSE:NIFTY_50"), 24537)');
-      sheet.getRange(targetRow, 3).setFormula('=IFERROR(GOOGLEFINANCE("NSE:GOLDBEES") * 1250, 148255)');
-      sheet.getRange(targetRow, 4).setFormula('=IFERROR(GOOGLEFINANCE("NSE:SILVERBEES") * 1070, 189957)');
+      sheet.getRange(targetRow, 2).setFormula('=IFERROR(GOOGLEFINANCE("INDEXNSE:NIFTY_50"), "")');
+      sheet.getRange(targetRow, 3).setFormula('=IFERROR(GOOGLEFINANCE("NSE:GOLDBEES") * 1250, "")');
+      sheet.getRange(targetRow, 4).setFormula('=IFERROR(GOOGLEFINANCE("NSE:SILVERBEES") * 1070, "")');
       SpreadsheetApp.flush();
 
       var nGf = Math.round(Number(sheet.getRange(targetRow, 2).getValue()));
@@ -953,20 +1174,22 @@ function fetchLiveMarketBenchmarks(sheet, targetRow) {
         var usdinr = Number(iRes.chart.result[0].meta.regularMarketPrice) || 85.0;
         var goldUsd = Number(gRes.chart.result[0].meta.regularMarketPrice);
         var silverUsd = Number(sRes.chart.result[0].meta.regularMarketPrice);
-        if (goldUsd) gold10g = Math.round(goldUsd * usdinr * (10 / 31.1034768) * 1.18);
-        if (silverUsd) silver1kg = Math.round(silverUsd * usdinr * (1000 / 31.1034768) * 1.18);
+        var dutyMult = Number(PropertiesService.getScriptProperties().getProperty("BULLION_DUTY_MULT")) || 1.0918;
+        if (goldUsd) gold10g = Math.round(goldUsd * usdinr * (10 / 31.1034768) * dutyMult);
+        if (silverUsd) silver1kg = Math.round(silverUsd * usdinr * (1000 / 31.1034768) * dutyMult);
       } catch(e) {}
     } catch(e) {}
   }
 
-  // 3. Absolute Fallback: Baseline rates for Nov 2026
+  // 3. Truthful fallback labeling (carry-forward caller fallback if live feed failed)
   var liveRepo = fetchLiveRepoRate();
+  var usedLive = Boolean(niftyPrice && gold10g && silver1kg);
   return {
-    nifty: niftyPrice || 24537,
-    gold: gold10g || 148255,
-    silver: silver1kg || 189957,
+    nifty: niftyPrice || 0,
+    gold: gold10g || 0,
+    silver: silver1kg || 0,
     repo: liveRepo,
-    source: "Auto-Fetched (Live Market Feed)"
+    source: usedLive ? "Auto-Fetched (Live Market Feed)" : "Partial / Carried Forward Fallback"
   };
 }
 
@@ -1013,18 +1236,16 @@ function ensureBenchmarkForMonth(ss, ymKey, forceRefresh) {
   }
 
   if (existingRow !== -1 && !forceRefresh) {
-    // If November was saved with the stale October carried-forward value (<= 22650), force refresh!
-    if (ymKey === "2026-11" && fallbackBench.nifty <= 22650) {
-      forceRefresh = true;
-    } else {
-      return fallbackBench; // Already recorded
-    }
+    return fallbackBench; // Already recorded
   }
 
   var targetRow = (existingRow !== -1) ? existingRow : (sheet.getLastRow() + 1);
 
-  // Fetch live market data (using Google Finance + Yahoo Finance)
+  // Fetch live market data (using Google Finance + Yahoo Finance), falling back to last known row
   var finalBench = fetchLiveMarketBenchmarks(sheet, targetRow);
+  if (!finalBench.nifty) finalBench.nifty = fallbackBench.nifty;
+  if (!finalBench.gold) finalBench.gold = fallbackBench.gold;
+  if (!finalBench.silver) finalBench.silver = fallbackBench.silver;
   var nowTimestamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm");
 
   sheet.getRange(targetRow, 1).setValue(ymKey);

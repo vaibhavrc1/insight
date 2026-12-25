@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Insight — Personal Wealth & Portfolio Analytics</title>
   <meta name="theme-color" content="#030509">
   <meta name="color-scheme" content="dark">
@@ -34,10 +34,7 @@
       border: 0;
       display: block;
       position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
+      inset: 0;
       background-color: #030509;
       z-index: 10;
     }
@@ -84,9 +81,11 @@
     }
     .app-subtitle {
       font-size: 13px;
-      color: #64748B;
+      color: #94A3B8;
       font-weight: 500;
       margin-bottom: 24px;
+      text-align: center;
+      padding: 0 24px;
     }
     .shimmer-bar {
       width: 140px;
@@ -107,6 +106,21 @@
       0% { transform: translateX(-100%); }
       100% { transform: translateX(260%); }
     }
+    #retry-btn {
+      display: none;
+      margin-top: 16px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(14, 165, 233, 0.2);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #retry-btn:hover {
+      background: rgba(14, 165, 233, 0.35);
+    }
   </style>
 </head>
 <body>
@@ -120,8 +134,9 @@
       </svg>
     </div>
     <div class="app-title">Insight</div>
-    <div class="app-subtitle">Connecting to Google Cloud...</div>
-    <div class="shimmer-bar"></div>
+    <div class="app-subtitle" id="splash-subtitle">Connecting to Google Cloud...</div>
+    <div class="shimmer-bar" id="shimmer-bar"></div>
+    <button type="button" id="retry-btn" onclick="retryLoad()">Retry Connection</button>
   </div>
 
   <!-- Live Cloud Backend Web App (Google Apps Script) -->
@@ -132,30 +147,70 @@
   </iframe>
 
   <script>
-    function onFrameLoaded() {
-      setTimeout(function() {
-        var splash = document.getElementById('splash');
-        if (splash) splash.classList.add('hidden');
-      }, 500);
-    }
+    var frameLoaded = false;
 
-    setTimeout(function() {
+    function hideSplash() {
       var splash = document.getElementById('splash');
       if (splash) splash.classList.add('hidden');
-    }, 4500);
+    }
 
-    // Register Service Worker with auto-update
+    function showOfflineState(msg) {
+      var sub = document.getElementById('splash-subtitle');
+      var bar = document.getElementById('shimmer-bar');
+      var btn = document.getElementById('retry-btn');
+      if (sub) sub.textContent = msg;
+      if (bar) bar.style.display = 'none';
+      if (btn) btn.style.display = 'inline-block';
+    }
+
+    function onFrameLoaded() {
+      frameLoaded = true;
+      setTimeout(hideSplash, 450);
+    }
+
+    function retryLoad() {
+      var sub = document.getElementById('splash-subtitle');
+      var bar = document.getElementById('shimmer-bar');
+      var btn = document.getElementById('retry-btn');
+      if (sub) sub.textContent = 'Reconnecting to Google Cloud...';
+      if (bar) bar.style.display = 'block';
+      if (btn) btn.style.display = 'none';
+      frameLoaded = false;
+      var frame = document.getElementById('app-frame');
+      if (frame) frame.src = frame.src;
+      scheduleFallbackCheck();
+    }
+
+    function scheduleFallbackCheck() {
+      setTimeout(function() {
+        if (!frameLoaded) {
+          if (!navigator.onLine) {
+            showOfflineState('You appear to be offline. Check your connection and retry.');
+          } else {
+            hideSplash();
+          }
+        }
+      }, 6500);
+    }
+
+    if (!navigator.onLine) {
+      showOfflineState('You appear to be offline. Check your connection and retry.');
+    } else {
+      scheduleFallbackCheck();
+    }
+
+    window.addEventListener('online', function() {
+      if (!frameLoaded) retryLoad();
+    });
+
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function() {
         navigator.serviceWorker.register('./sw.js')
-          .then(function(reg) {
-            reg.update();
-          })
-          .catch(function(err) {});
+          .then(function(reg) { reg.update(); })
+          .catch(function() {});
       });
     }
 
-    // Intercept Chrome install prompt silently
     window.addEventListener('beforeinstallprompt', function(e) {
       e.preventDefault();
     });

@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Insight — Personal Wealth & Portfolio Analytics</title>
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
+  <meta name="theme-color" content="#030509">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Insight">
+  <meta name="application-name" content="Insight">
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Insight%20%E2%80%94%20Personal%20Wealth%22%2C%22short_name%22%3A%22Insight%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23030509%22%2C%22theme_color%22%3A%22%23030509%22%7D">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.2.0/dist/chartjs-plugin-zoom.min.js"></script>
+
+  <?!= include('Styles'); ?>
+</head>
+<body class="vault-locked">
+  <!-- Ambient Dynamic Lighting Stage -->
+  <div class="lighting-stage" aria-hidden="true">
+    <div class="contour-waves-container">
+      <svg class="contour-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+      <g class="contour-group contour-group-1">
+        <path d="M 0,-34.0 Q 0.0,-34.0 36.0,-28.9 Q 72.0,-23.9 108.0,-19.4 Q 144.0,-15.0 180.0,-11.5 Q 216.0,-8.1 252.0,-5.8 Q 288.0,-3.5 324.0,-2.6 Q 360.0,-1.7 396.0,-2.4 Q 432.0,-3.0 468.0,-5.1 Q 504.0,-7.2 540.0,-10.8 Q 576.0,-14.3 612.0,-19.2 Q 648.0,-24.0 684.0,-30.0 Q 720.0,-35.9 756.0,-42.6 Q 792.0,-49.3 828.0,-56.4 Q 864.0,-63.5 900.0,-70.7 Q 936.0,-77.8 972.0,-84.7 Q 1008.0,-91.5 1044.0,-97.6 Q 1080.0,-103.8 1116.0,-108.9 Q 1152.0,-114.0 1188.0,-117.8 Q 1224.0,-121.6 1260.0,-123.9 Q 1296.0,-126.3 1332.0,-127.0 Q 1368.0,-127.7 1404.0,-126.7 L 1440.0,-125.8 L 1440,980 L 0,980 Z" fill="hsla(185, 78%, 8%, 0.05)" />
+        <path d="M 0,-34.0 Q 0.0,-34.0 36.0,-28.9 Q 72.0,-23.9 108.0,-19.4 Q 144.0,-15.0 180.0,-11.5 Q 216.0,-8.1 252.0,-5.8 Q 288.0,-3.5 324.0,-2.6 Q 360.0,-1.7 396.0,-2.4 Q 432.0,-3.0 468.0,-5.1 Q 504.0,-7.2 540.0,-10.8 Q 576.0,-14.3 612.0,-19.2 Q 648.0,-24.0 684.0,-30.0 Q 720.0,-35.9 756.0,-42.6 Q 792.0,-49.3 828.0,-56.4 Q 864.0,-63.5 900.0,-70.7 Q 936.0,-77.8 972.0,-84.7 Q 1008.0,-91.5 1044.0,-97.6 Q 1080.0,-103.8 1116.0,-108.9 Q 1152.0,-114.0 1188.0,-117.8 Q 1224.0,-121.6 1260.0,-123.9 Q 1296.0,-126.3 1332.0,-127.0 Q 1368.0,-127.7 1404.0,-126.7 L 1440.0,-125.8" fill="none" stroke="hsla(185, 78%, 13%, 0.54)" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 0,251.9 Q 0.0,251.9 36.0,251.4 Q 72.0,250.9 108.0,249.2 Q 144.0,247.5 180.0,244.7 Q 216.0,241.9 252.0,238.3 Q 288.0,234.7 324.0,230.5 Q 360.0,226.4 396.0,222.0 Q 432.0,217.6 468.0,213.3 Q 504.0,208.9 540.0,205.0 Q 576.0,201.0 612.0,197.7 Q 648.0,194.4 684.0,191.9 Q 720.0,189.4 756.0,187.8 Q 792.0,186.3 828.0,185.8 Q 864.0,185.3 900.0,185.8 Q 936.0,186.3 972.0,187.8 Q 1008.0,189.2 1044.0,191.5 Q 1080.0,193.8 1116.0,196.6 Q 1152.0,199.4 1188.0,202.6 Q 1224.0,205.8 1260.0,209.0 Q 1296.0,212.2 1332.0,215.2 Q 1368.0,218.2 1404.0,220.7 L 1440.0,223.2 L 1440,980 L 0,980 Z" fill="hsla(185, 78%, 8%, 0.05)" />
+        <path d="M 0,251.9 Q 0.0,251.9 36.0,251.4 Q 72.0,250.9 108.0,249.2 Q 144.0,247.5 180.0,244.7 Q 216.0,241.9 252.0,238.3 Q 288.0,234.7 324.0,230.5 Q 360.0,226.4 396.0,222.0 Q 432.0,217.6 468.0,213.3 Q 504.0,208.9 540.0,205.0 Q 576.0,201.0 612.0,197.7 Q 648.0,194.4 684.0,191.9 Q 720.0,189.4 756.0,187.8 Q 792.0,186.3 828.0,185.8 Q 864.0,185.3 900.0,185.8 Q 936.0,186.3 972.0,187.8 Q 1008.0,189.2 1044.0,191.5 Q 1080.0,193.8 1116.0,196.6 Q 1152.0,199.4 1188.0,202.6 Q 1224.0,205.8 1260.0,209.0 Q 1296.0,212.2 1332.0,215.2 Q 1368.0,218.2 1404.0,220.7 L 1440.0,223.2" fill="none" stroke="hsla(185, 78%, 13%, 0.38)" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 0,421.3 Q 0.0,421.3 36.0,418.9 Q 72.0,416.6 108.0,415.6 Q 144.0,414.6 180.0,415.1 Q 216.0,415.5 252.0,417.4 Q 288.0,419.3 324.0,422.7 Q 360.0,426.0 396.0,430.7 Q 432.0,435.3 468.0,441.0 Q 504.0,446.7 540.0,453.2 Q 576.0,459.7 612.0,466.7 Q 648.0,473.7 684.0,480.7 Q 720.0,487.8 756.0,494.6 Q 792.0,501.3 828.0,507.5 Q 864.0,513.6 900.0,518.7 Q 936.0,523.9 972.0,527.8 Q 1008.0,531.6 1044.0,534.0 Q 1080.0,536.4 1116.0,537.2 Q 1152.0,538.0 1188.0,537.1 Q 1224.0,536.2 1260.0,533.8 Q 1296.0,531.3 1332.0,527.4 Q 1368.0,523.5 1404.0,518.3 L 1440.0,513.1 L 1440,980 L 0,980 Z" fill="hsla(185, 78%, 8%, 0.05)" />
+        <path d="M 0,421.3 Q 0.0,421.3 36.0,418.9 Q 72.0,416.6 108.0,415.6 Q 144.0,414.6 180.0,415.1 Q 216.0,415.5 252.0,417.4 Q 288.0,419.3 324.0,422.7 Q 360.0,426.0 396.0,430.7 Q 432.0,435.3 468.0,441.0 Q 504.0,446.7 540.0,453.2 Q 576.0,459.7 612.0,466.7 Q 648.0,473.7 684.0,480.7 Q 720.0,487.8 756.0,494.6 Q 792.0,501.3 828.0,507.5 Q 864.0,513.6 900.0,518.7 Q 936.0,523.9 972.0,527.8 Q 1008.0,531.6 1044.0,534.0 Q 1080.0,536.4 1116.0,537.2 Q 1152.0,538.0 1188.0,537.1 Q 1224.0,536.2 1260.0,533.8 Q 1296.0,531.3 1332.0,527.4 Q 1368.0,523.5 1404.0,518.3 L 1440.0,513.1" fill="none" stroke="hsla(185, 78%, 13%, 0.38)" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 0,694.1 Q 0.0,694.1 36.0,697.8 Q 72.0,701.4 108.0,705.8 Q 144.0,710.1 180.0,714.7 Q 216.0,719.3 252.0,724.0 Q 288.0,728.6 324.0,733.0 Q 360.0,737.3 396.0,741.1 Q 432.0,744.9 468.0,747.9 Q 504.0,750.9 540.0,752.9 Q 576.0,755.0 612.0,756.0 Q 648.0,756.9 684.0,756.9 Q 720.0,756.8 756.0,755.7 Q 792.0,754.6 828.0,752.7 Q 864.0,750.7 900.0,748.1 Q 936.0,745.5 972.0,742.4 Q 1008.0,739.4 1044.0,736.2 Q 1080.0,732.9 1116.0,729.8 Q 1152.0,726.7 1188.0,724.0 Q 1224.0,721.3 1260.0,719.2 Q 1296.0,717.2 1332.0,715.9 Q 1368.0,714.7 1404.0,714.4 L 1440.0,714.1 L 1440,980 L 0,980 Z" fill="hsla(185, 78%, 8%, 0.05)" />
+        <path d="M 0,694.1 Q 0.0,694.1 36.0,697.8 Q 72.0,701.4 108.0,705.8 Q 144.0,710.1 180.0,714.7 Q 216.0,719.3 252.0,724.0 Q 288.0,728.6 324.0,733.0 Q 360.0,737.3 396.0,741.1 Q 432.0,744.9 468.0,747.9 Q 504.0,750.9 540.0,752.9 Q 576.0,755.0 612.0,756.0 Q 648.0,756.9 684.0,756.9 Q 720.0,756.8 756.0,755.7 Q 792.0,754.6 828.0,752.7 Q 864.0,750.7 900.0,748.1 Q 936.0,745.5 972.0,742.4 Q 1008.0,739.4 1044.0,736.2 Q 1080.0,732.9 1116.0,729.8 Q 1152.0,726.7 1188.0,724.0 Q 1224.0,721.3 1260.0,719.2 Q 1296.0,717.2 1332.0,715.9 Q 1368.0,714.7 1404.0,714.4 L 1440.0,714.1" fill="none" stroke="hsla(185, 78%, 13%, 0.54)" stroke-width="2.0" stroke-linecap="round" />
+      </g>
+      <g class="contour-group contour-group-2">
+        <path d="M 0,50.3 Q 0.0,50.3 36.0,55.2 Q 72.0,60.0 108.0,63.6 Q 144.0,67.2 180.0,69.4 Q 216.0,71.6 252.0,72.2 Q 288.0,72.8 324.0,71.8 Q 360.0,70.8 396.0,68.2 Q 432.0,65.6 468.0,61.5 Q 504.0,57.4 540.0,52.1 Q 576.0,46.7 612.0,40.4 Q 648.0,34.0 684.0,27.0 Q 720.0,20.0 756.0,12.7 Q 792.0,5.5 828.0,-1.7 Q 864.0,-8.9 900.0,-15.6 Q 936.0,-22.3 972.0,-28.2 Q 1008.0,-34.1 1044.0,-38.9 Q 1080.0,-43.7 1116.0,-47.1 Q 1152.0,-50.5 1188.0,-52.4 Q 1224.0,-54.4 1260.0,-54.8 Q 1296.0,-55.1 1332.0,-54.0 Q 1368.0,-52.8 1404.0,-50.2 L 1440.0,-47.7" fill="none" stroke="hsla(226, 80%, 14%, 0.38)" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 0,298.9 Q 0.0,298.9 36.0,296.6 Q 72.0,294.4 108.0,291.4 Q 144.0,288.5 180.0,285.2 Q 216.0,281.9 252.0,278.4 Q 288.0,275.0 324.0,271.7 Q 360.0,268.4 396.0,265.6 Q 432.0,262.7 468.0,260.5 Q 504.0,258.3 540.0,257.0 Q 576.0,255.7 612.0,255.3 Q 648.0,254.9 684.0,255.5 Q 720.0,256.1 756.0,257.7 Q 792.0,259.3 828.0,261.8 Q 864.0,264.3 900.0,267.4 Q 936.0,270.6 972.0,274.2 Q 1008.0,277.8 1044.0,281.7 Q 1080.0,285.5 1116.0,289.2 Q 1152.0,292.9 1188.0,296.3 Q 1224.0,299.6 1260.0,302.3 Q 1296.0,304.9 1332.0,306.7 Q 1368.0,308.4 1404.0,309.1 L 1440.0,309.8" fill="none" stroke="hsla(226, 80%, 14%, 0.38)" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 0,472.3 Q 0.0,472.3 36.0,471.6 Q 72.0,470.9 108.0,471.8 Q 144.0,472.7 180.0,475.2 Q 216.0,477.7 252.0,481.7 Q 288.0,485.7 324.0,491.0 Q 360.0,496.2 396.0,502.5 Q 432.0,508.8 468.0,515.8 Q 504.0,522.8 540.0,530.1 Q 576.0,537.4 612.0,544.6 Q 648.0,551.9 684.0,558.7 Q 720.0,565.5 756.0,571.5 Q 792.0,577.5 828.0,582.5 Q 864.0,587.4 900.0,591.0 Q 936.0,594.6 972.0,596.7 Q 1008.0,598.8 1044.0,599.3 Q 1080.0,599.8 1116.0,598.7 Q 1152.0,597.6 1188.0,595.1 Q 1224.0,592.5 1260.0,588.7 Q 1296.0,584.9 1332.0,580.0 Q 1368.0,575.1 1404.0,569.5 L 1440.0,563.9" fill="none" stroke="hsla(226, 80%, 14%, 0.54)" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 0,785.8 Q 0.0,785.8 36.0,789.4 Q 72.0,793.0 108.0,796.5 Q 144.0,800.1 180.0,803.3 Q 216.0,806.5 252.0,809.1 Q 288.0,811.7 324.0,813.5 Q 360.0,815.3 396.0,816.2 Q 432.0,817.1 468.0,817.0 Q 504.0,816.9 540.0,815.8 Q 576.0,814.7 612.0,812.7 Q 648.0,810.7 684.0,808.0 Q 720.0,805.2 756.0,801.9 Q 792.0,798.6 828.0,795.0 Q 864.0,791.5 900.0,787.9 Q 936.0,784.3 972.0,781.0 Q 1008.0,777.7 1044.0,774.9 Q 1080.0,772.2 1116.0,770.3 Q 1152.0,768.3 1188.0,767.4 Q 1224.0,766.5 1260.0,766.8 Q 1296.0,767.0 1332.0,768.4 Q 1368.0,769.9 1404.0,772.5 L 1440.0,775.2" fill="none" stroke="hsla(226, 80%, 14%, 0.38)" stroke-width="2.0" stroke-linecap="round" />
+      </g>
+      <g class="contour-group contour-group-3">
+        <path d="M 0,127.8 Q 0.0,127.8 36.0,131.3 Q 72.0,134.9 108.0,136.9 Q 144.0,138.9 180.0,139.3 Q 216.0,139.7 252.0,138.5 Q 288.0,137.2 324.0,134.4 Q 360.0,131.7 396.0,127.5 Q 432.0,123.3 468.0,118.0 Q 504.0,112.7 540.0,106.6 Q 576.0,100.5 612.0,93.9 Q 648.0,87.3 684.0,80.5 Q 720.0,73.8 756.0,67.3 Q 792.0,60.9 828.0,55.0 Q 864.0,49.1 900.0,44.1 Q 936.0,39.1 972.0,35.2 Q 1008.0,31.4 1044.0,28.8 Q 1080.0,26.2 1116.0,25.1 Q 1152.0,23.9 1188.0,24.1 Q 1224.0,24.2 1260.0,25.7 Q 1296.0,27.2 1332.0,29.8 Q 1368.0,32.5 1404.0,36.0 L 1440.0,39.5 L 1440,980 L 0,980 Z" fill="hsla(268, 75%, 9%, 0.05)" />
+        <path d="M 0,127.8 Q 0.0,127.8 36.0,131.3 Q 72.0,134.9 108.0,136.9 Q 144.0,138.9 180.0,139.3 Q 216.0,139.7 252.0,138.5 Q 288.0,137.2 324.0,134.4 Q 360.0,131.7 396.0,127.5 Q 432.0,123.3 468.0,118.0 Q 504.0,112.7 540.0,106.6 Q 576.0,100.5 612.0,93.9 Q 648.0,87.3 684.0,80.5 Q 720.0,73.8 756.0,67.3 Q 792.0,60.9 828.0,55.0 Q 864.0,49.1 900.0,44.1 Q 936.0,39.1 972.0,35.2 Q 1008.0,31.4 1044.0,28.8 Q 1080.0,26.2 1116.0,25.1 Q 1152.0,23.9 1188.0,24.1 Q 1224.0,24.2 1260.0,25.7 Q 1296.0,27.2 1332.0,29.8 Q 1368.0,32.5 1404.0,36.0 L 1440.0,39.5" fill="none" stroke="hsla(268, 75%, 14%, 0.38)" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 0,339.5 Q 0.0,339.5 36.0,336.2 Q 72.0,333.0 108.0,329.8 Q 144.0,326.6 180.0,323.7 Q 216.0,320.8 252.0,318.6 Q 288.0,316.3 324.0,314.8 Q 360.0,313.3 396.0,312.8 Q 432.0,312.3 468.0,312.9 Q 504.0,313.5 540.0,315.2 Q 576.0,316.9 612.0,319.6 Q 648.0,322.3 684.0,325.9 Q 720.0,329.6 756.0,333.9 Q 792.0,338.3 828.0,343.1 Q 864.0,347.9 900.0,352.9 Q 936.0,357.9 972.0,362.8 Q 1008.0,367.6 1044.0,371.9 Q 1080.0,376.3 1116.0,379.9 Q 1152.0,383.4 1188.0,386.0 Q 1224.0,388.5 1260.0,389.8 Q 1296.0,391.1 1332.0,390.9 Q 1368.0,390.8 1404.0,389.2 L 1440.0,387.7 L 1440,980 L 0,980 Z" fill="hsla(268, 75%, 9%, 0.05)" />
+        <path d="M 0,339.5 Q 0.0,339.5 36.0,336.2 Q 72.0,333.0 108.0,329.8 Q 144.0,326.6 180.0,323.7 Q 216.0,320.8 252.0,318.6 Q 288.0,316.3 324.0,314.8 Q 360.0,313.3 396.0,312.8 Q 432.0,312.3 468.0,312.9 Q 504.0,313.5 540.0,315.2 Q 576.0,316.9 612.0,319.6 Q 648.0,322.3 684.0,325.9 Q 720.0,329.6 756.0,333.9 Q 792.0,338.3 828.0,343.1 Q 864.0,347.9 900.0,352.9 Q 936.0,357.9 972.0,362.8 Q 1008.0,367.6 1044.0,371.9 Q 1080.0,376.3 1116.0,379.9 Q 1152.0,383.4 1188.0,386.0 Q 1224.0,388.5 1260.0,389.8 Q 1296.0,391.1 1332.0,390.9 Q 1368.0,390.8 1404.0,389.2 L 1440.0,387.7" fill="none" stroke="hsla(268, 75%, 14%, 0.54)" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 0,534.7 Q 0.0,534.7 36.0,535.9 Q 72.0,537.0 108.0,539.8 Q 144.0,542.5 180.0,546.7 Q 216.0,550.8 252.0,556.1 Q 288.0,561.5 324.0,567.7 Q 360.0,573.9 396.0,580.6 Q 432.0,587.4 468.0,594.3 Q 504.0,601.2 540.0,607.9 Q 576.0,614.6 612.0,620.8 Q 648.0,626.9 684.0,632.2 Q 720.0,637.5 756.0,641.6 Q 792.0,645.8 828.0,648.6 Q 864.0,651.5 900.0,652.9 Q 936.0,654.3 972.0,654.3 Q 1008.0,654.3 1044.0,652.9 Q 1080.0,651.6 1116.0,649.0 Q 1152.0,646.4 1188.0,642.8 Q 1224.0,639.3 1260.0,635.0 Q 1296.0,630.7 1332.0,625.9 Q 1368.0,621.2 1404.0,616.4 L 1440.0,611.5 L 1440,980 L 0,980 Z" fill="hsla(268, 75%, 9%, 0.05)" />
+        <path d="M 0,534.7 Q 0.0,534.7 36.0,535.9 Q 72.0,537.0 108.0,539.8 Q 144.0,542.5 180.0,546.7 Q 216.0,550.8 252.0,556.1 Q 288.0,561.5 324.0,567.7 Q 360.0,573.9 396.0,580.6 Q 432.0,587.4 468.0,594.3 Q 504.0,601.2 540.0,607.9 Q 576.0,614.6 612.0,620.8 Q 648.0,626.9 684.0,632.2 Q 720.0,637.5 756.0,641.6 Q 792.0,645.8 828.0,648.6 Q 864.0,651.5 900.0,652.9 Q 936.0,654.3 972.0,654.3 Q 1008.0,654.3 1044.0,652.9 Q 1080.0,651.6 1116.0,649.0 Q 1152.0,646.4 1188.0,642.8 Q 1224.0,639.3 1260.0,635.0 Q 1296.0,630.7 1332.0,625.9 Q 1368.0,621.2 1404.0,616.4 L 1440.0,611.5" fill="none" stroke="hsla(268, 75%, 14%, 0.38)" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 0,879.3 Q 0.0,879.3 36.0,881.8 Q 72.0,884.3 108.0,886.1 Q 144.0,887.9 180.0,888.8 Q 216.0,889.6 252.0,889.5 Q 288.0,889.4 324.0,888.2 Q 360.0,887.0 396.0,884.7 Q 432.0,882.5 468.0,879.3 Q 504.0,876.1 540.0,872.2 Q 576.0,868.3 612.0,863.8 Q 648.0,859.4 684.0,854.7 Q 720.0,850.0 756.0,845.4 Q 792.0,840.8 828.0,836.5 Q 864.0,832.3 900.0,828.8 Q 936.0,825.3 972.0,822.7 Q 1008.0,820.1 1044.0,818.7 Q 1080.0,817.3 1116.0,817.3 Q 1152.0,817.2 1188.0,818.6 Q 1224.0,819.9 1260.0,822.7 Q 1296.0,825.4 1332.0,829.5 Q 1368.0,833.5 1404.0,838.7 L 1440.0,843.8 L 1440,980 L 0,980 Z" fill="hsla(268, 75%, 9%, 0.05)" />
+        <path d="M 0,879.3 Q 0.0,879.3 36.0,881.8 Q 72.0,884.3 108.0,886.1 Q 144.0,887.9 180.0,888.8 Q 216.0,889.6 252.0,889.5 Q 288.0,889.4 324.0,888.2 Q 360.0,887.0 396.0,884.7 Q 432.0,882.5 468.0,879.3 Q 504.0,876.1 540.0,872.2 Q 576.0,868.3 612.0,863.8 Q 648.0,859.4 684.0,854.7 Q 720.0,850.0 756.0,845.4 Q 792.0,840.8 828.0,836.5 Q 864.0,832.3 900.0,828.8 Q 936.0,825.3 972.0,822.7 Q 1008.0,820.1 1044.0,818.7 Q 1080.0,817.3 1116.0,817.3 Q 1152.0,817.2 1188.0,818.6 Q 1224.0,819.9 1260.0,822.7 Q 1296.0,825.4 1332.0,829.5 Q 1368.0,833.5 1404.0,838.7 L 1440.0,843.8" fill="none" stroke="hsla(268, 75%, 14%, 0.38)" stroke-width="2.0" stroke-linecap="round" />
+      </g>
+      <g class="contour-group contour-group-4">
+        <path d="M 0,195.3 Q 0.0,195.3 36.0,196.9 Q 72.0,198.5 108.0,198.6 Q 144.0,198.7 180.0,197.2 Q 216.0,195.8 252.0,193.0 Q 288.0,190.2 324.0,186.3 Q 360.0,182.3 396.0,177.5 Q 432.0,172.7 468.0,167.3 Q 504.0,161.8 540.0,156.2 Q 576.0,150.5 612.0,145.0 Q 648.0,139.4 684.0,134.3 Q 720.0,129.2 756.0,124.8 Q 792.0,120.3 828.0,116.8 Q 864.0,113.4 900.0,111.0 Q 936.0,108.6 972.0,107.3 Q 1008.0,106.1 1044.0,106.1 Q 1080.0,106.1 1116.0,107.1 Q 1152.0,108.2 1188.0,110.2 Q 1224.0,112.3 1260.0,115.1 Q 1296.0,117.9 1332.0,121.2 Q 1368.0,124.5 1404.0,128.0 L 1440.0,131.5" fill="none" stroke="hsla(338, 72%, 13%, 0.54)" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 0,378.5 Q 0.0,378.5 36.0,375.3 Q 72.0,372.0 108.0,369.5 Q 144.0,367.0 180.0,365.5 Q 216.0,364.0 252.0,363.6 Q 288.0,363.3 324.0,364.2 Q 360.0,365.1 396.0,367.3 Q 432.0,369.5 468.0,372.9 Q 504.0,376.3 540.0,380.8 Q 576.0,385.3 612.0,390.7 Q 648.0,396.0 684.0,401.9 Q 720.0,407.9 756.0,414.1 Q 792.0,420.3 828.0,426.4 Q 864.0,432.5 900.0,438.2 Q 936.0,443.8 972.0,448.7 Q 1008.0,453.6 1044.0,457.4 Q 1080.0,461.3 1116.0,463.7 Q 1152.0,466.2 1188.0,467.2 Q 1224.0,468.2 1260.0,467.6 Q 1296.0,467.0 1332.0,464.8 Q 1368.0,462.6 1404.0,458.9 L 1440.0,455.2" fill="none" stroke="hsla(338, 72%, 13%, 0.38)" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 0,609.2 Q 0.0,609.2 36.0,611.9 Q 72.0,614.7 108.0,618.7 Q 144.0,622.7 180.0,627.6 Q 216.0,632.6 252.0,638.2 Q 288.0,643.8 324.0,649.7 Q 360.0,655.6 396.0,661.5 Q 432.0,667.3 468.0,672.8 Q 504.0,678.3 540.0,683.2 Q 576.0,688.0 612.0,691.9 Q 648.0,695.8 684.0,698.6 Q 720.0,701.4 756.0,703.0 Q 792.0,704.6 828.0,705.0 Q 864.0,705.3 900.0,704.5 Q 936.0,703.7 972.0,701.8 Q 1008.0,699.9 1044.0,697.2 Q 1080.0,694.5 1116.0,691.2 Q 1152.0,687.8 1188.0,684.2 Q 1224.0,680.5 1260.0,676.8 Q 1296.0,673.1 1332.0,669.7 Q 1368.0,666.2 1404.0,663.3 L 1440.0,660.4" fill="none" stroke="hsla(338, 72%, 13%, 0.38)" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 0,969.4 Q 0.0,969.4 36.0,970.0 Q 72.0,970.6 108.0,970.0 Q 144.0,969.4 180.0,967.5 Q 216.0,965.7 252.0,962.7 Q 288.0,959.6 324.0,955.5 Q 360.0,951.4 396.0,946.4 Q 432.0,941.5 468.0,935.9 Q 504.0,930.3 540.0,924.3 Q 576.0,918.4 612.0,912.5 Q 648.0,906.6 684.0,901.1 Q 720.0,895.6 756.0,890.8 Q 792.0,886.0 828.0,882.2 Q 864.0,878.4 900.0,875.9 Q 936.0,873.4 972.0,872.3 Q 1008.0,871.2 1044.0,871.7 Q 1080.0,872.2 1116.0,874.2 Q 1152.0,876.3 1188.0,879.8 Q 1224.0,883.4 1260.0,888.3 Q 1296.0,893.2 1332.0,899.1 Q 1368.0,905.1 1404.0,911.9 L 1440.0,918.7" fill="none" stroke="hsla(338, 72%, 13%, 0.54)" stroke-width="2.0" stroke-linecap="round" />
+      </g>
+    </svg>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       SECURITY PIN VAULT OVERLAY (Server-Side SHA-256 Verified)
+       ====================================================================== -->
+  <div id="pin-vault-screen" class="pin-vault-overlay">
+    <div class="pin-vault-card liquid-slab">
+      <!-- Vault Lock Header -->
+      <div class="pin-vault-icon-wrap">
+        <div class="pin-vault-orb">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </div>
+      </div>
+      
+      <div class="pin-vault-title">Insight Portfolio</div>
+      <div class="pin-vault-subtitle">Enter 6-digit Security PIN to access</div>
+
+      <!-- 6 PIN Slot Indicators -->
+      <div class="pin-dots-container" id="pin-dots-container">
+        <div class="pin-dot" data-index="0"></div>
+        <div class="pin-dot" data-index="1"></div>
+        <div class="pin-dot" data-index="2"></div>
+        <div class="pin-dot" data-index="3"></div>
+        <div class="pin-dot" data-index="4"></div>
+        <div class="pin-dot" data-index="5"></div>
+      </div>
+
+      <!-- Status / Feedback Message -->
+      <div class="pin-vault-status" id="pin-vault-status">Vault Locked</div>
+
+      <!-- Numeric Keypad Grid (3 x 4) -->
+      <div class="pin-keypad-grid">
+        <button type="button" class="pin-key" onclick="handlePinInput('1')">1</button>
+        <button type="button" class="pin-key" onclick="handlePinInput('2')">2</button>
+        <button type="button" class="pin-key" onclick="handlePinInput('3')">3</button>
+        <button type="button" class="pin-key" onclick="handlePinInput('4')">4</button>
+        <button type="button" class="pin-key" onclick="handlePinInput('5')">5</button>
+        <button type="button" class="pin-key" onclick="handlePinInput('6')">6</button>
+        <button type="button" class="pin-key" onclick="handlePinInput('7')">7</button>
+        <button type="button" class="pin-key" onclick="handlePinInput('8')">8</button>
+        <button type="button" class="pin-key" onclick="handlePinInput('9')">9</button>
+        <button type="button" class="pin-key pin-key-action" onclick="handlePinClear()" title="Clear PIN" aria-label="Clear PIN">C</button>
+        <button type="button" class="pin-key" onclick="handlePinInput('0')">0</button>
+        <button type="button" class="pin-key pin-key-action" onclick="handlePinBackspace()" title="Delete" aria-label="Delete last digit">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+            <line x1="18" y1="9" x2="12" y2="15"></line>
+            <line x1="12" y1="9" x2="18" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Hidden input for mobile virtual keyboard and accessibility -->
+      <input type="password" id="pin-hidden-input" aria-label="6-digit Security PIN" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" style="position: absolute; opacity: 0; pointer-events: none; height: 0; width: 0;">
+
+      <!-- Remember session option -->
+      <div class="pin-vault-options">
+        <label class="pin-vault-remember">
+          <input type="checkbox" id="pin-remember-session" checked>
+          <span>Stay unlocked for this session</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Premium Frosted Liquid-Glass Loading Screen -->
+  <div id="app-loading-screen" class="liquid-loading-screen">
+    <div class="loading-glass-card liquid-slab">
+      <div class="loading-orb-container">
+        <div class="loading-ring-outer"></div>
+        <div class="loading-ring-inner"></div>
+        <div class="loading-core-icon">
+          <svg width="24" height="24" viewBox="0 0 44 44" fill="none">
+            <circle cx="20" cy="20" r="14.5" fill="rgba(8, 14, 28, 0.95)" stroke="#38BDF8" stroke-width="2.5" />
+            <path d="M30.5 30.5 L40 40" stroke="#38BDF8" stroke-width="3.6" stroke-linecap="round" />
+            <path d="M9 25 L14 17 L18 24 L24 13 L31 7" stroke="#34D399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+      </div>
+      <div class="loading-text-title">Insight</div>
+      <div class="loading-text-sub">Connecting with Google Sheets...</div>
+      <div class="loading-progress-track">
+        <div class="loading-progress-shimmer"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="liquid-toast" id="toast">Saved to Cloud</div>
+
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="top-header">
+      <div class="brand-cluster">
+        <div class="brand-orb" title="Insight — Personal Wealth & Portfolio Analytics">
+          <svg width="26" height="26" viewBox="0 0 44 44" fill="none">
+            <defs>
+              <clipPath id="brandLensClip">
+                <circle cx="20" cy="20" r="14.5" />
+              </clipPath>
+            </defs>
+
+            <!-- Outside the lens: Faint, calm background line across timeline -->
+            <path d="M2 33 L10 28 L18 24 L28 17 L42 9" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.65" />
+            <line x1="2" y1="36" x2="42" y2="36" stroke="#475569" stroke-width="1.4" stroke-linecap="round" opacity="0.4" />
+
+            <!-- Lens rim & compact corner handle (Maximized 75%+ real estate) -->
+            <circle cx="20" cy="20" r="14.5" fill="rgba(8, 14, 28, 0.95)" stroke="#38BDF8" stroke-width="2.5" />
+            <path d="M30.5 30.5 L40 40" stroke="#38BDF8" stroke-width="3.6" stroke-linecap="round" />
+
+            <!-- Inside the lens: Magnified erratic volatile market action (Green rallies + Red dips) -->
+            <g clip-path="url(#brandLensClip)">
+              <!-- Fine inspection grid lines -->
+              <line x1="20" y1="6" x2="20" y2="34" stroke="rgba(255, 255, 255, 0.1)" stroke-width="1" stroke-dasharray="2 2" />
+              <line x1="6" y1="20" x2="34" y2="20" stroke="rgba(255, 255, 255, 0.1)" stroke-width="1" stroke-dasharray="2 2" />
+
+              <!-- 9 Erratic, random market swings -->
+              <line x1="6" y1="30" x2="9" y2="21" stroke="#34D399" stroke-width="2.8" stroke-linecap="round" />
+              <line x1="9" y1="21" x2="12" y2="27" stroke="#FB7185" stroke-width="2.8" stroke-linecap="round" />
+              <line x1="12" y1="27" x2="15" y2="17" stroke="#34D399" stroke-width="2.8" stroke-linecap="round" />
+              <line x1="15" y1="17" x2="18" y2="26" stroke="#FB7185" stroke-width="2.8" stroke-linecap="round" />
+              <line x1="18" y1="26" x2="22" y2="13" stroke="#34D399" stroke-width="2.8" stroke-linecap="round" />
+              <line x1="22" y1="13" x2="25" y2="18" stroke="#FB7185" stroke-width="2.8" stroke-linecap="round" />
+              <line x1="25" y1="18" x2="28" y2="12" stroke="#34D399" stroke-width="2.8" stroke-linecap="round" />
+              <line x1="28" y1="12" x2="30" y2="15" stroke="#FB7185" stroke-width="2.8" stroke-linecap="round" />
+              <line x1="30" y1="15" x2="34" y2="6" stroke="#34D399" stroke-width="3" stroke-linecap="round" />
+
+              <!-- Turning point price nodes -->
+              <circle cx="9" cy="21" r="1.5" fill="#34D399" />
+              <circle cx="12" cy="27" r="1.5" fill="#FB7185" />
+              <circle cx="15" cy="17" r="1.5" fill="#34D399" />
+              <circle cx="18" cy="26" r="1.5" fill="#FB7185" />
+              <circle cx="22" cy="13" r="1.6" fill="#34D399" />
+              <circle cx="25" cy="18" r="1.5" fill="#FB7185" />
+              <circle cx="28" cy="12" r="1.6" fill="#34D399" />
+              <circle cx="30" cy="15" r="1.5" fill="#FB7185" />
+              <circle cx="34" cy="6" r="2.2" fill="#34D399" />
+            </g>
+          </svg>
+        </div>
+        <div class="brand-title">
+          <h1>Insight</h1>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div class="sync-pill" onclick="triggerManualSync()" title="Click to refresh data with Google Sheets" style="cursor:pointer;">
+              <span class="pulse-dot" id="sync-dot"></span>
+              <svg class="refresh-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; vertical-align:middle; margin-right:2px;">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+              </svg>
+              <span id="header-sync-status">Click to refresh</span>
+            </div>
+            <button type="button" class="btn-lock-vault-header" onclick="lockVault()" title="Lock Portfolio Vault">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              <span>Lock</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop Recessed Navigation Well -->
+      <nav class="nav-well" id="main-nav-well">
+        <div class="nav-glider-pill" id="nav-glider-pill"></div>
+        <button type="button" class="nav-pill-btn active" data-view="dashboard" onclick="switchView('dashboard')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="9" rx="2"></rect><rect x="14" y="3" width="7" height="5" rx="2"></rect><rect x="14" y="12" width="7" height="9" rx="2"></rect><rect x="3" y="16" width="7" height="5" rx="2"></rect></svg>
+          Overview
+        </button>
+        <button type="button" class="nav-pill-btn" data-view="yearly" onclick="switchView('yearly')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          Yearly View
+        </button>
+        <button type="button" class="nav-pill-btn" data-view="simulator" onclick="switchView('simulator')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+          Simulator & Goals
+        </button>
+        <button type="button" class="nav-pill-btn" data-view="entry" onclick="switchView('entry')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"></path></svg>
+          Log Savings
+        </button>
+        <button type="button" class="nav-pill-btn" data-view="history" onclick="switchView('history')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>
+          History
+        </button>
+      </nav>
+    </header>
+
+    <!-- ======================================================================
+         VIEWS STAGE: DUAL-VIEW CONCURRENT STACK WITH KINETIC CARD STAGGER
+         ====================================================================== -->
+    <div class="views-stage" id="views-stage">
+      <!-- VIEW 1: OVERVIEW DASHBOARD -->
+      <main id="view-dashboard" class="view-section active">
+      <!-- Focal Hero Slab with Subsurface Cyan & Emerald Glow -->
+      <section class="liquid-slab hero-bento focal-glow-cyan reveal-item">
+        <div class="hero-header-row">
+          <div>
+            <div class="eyebrow-tag">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
+              Total Portfolio Wealth
+            </div>
+            <div class="hero-number-glow" id="hero-networth">₹ --</div>
+            <div class="pill-row" style="flex-wrap: wrap; gap: 8px;">
+              <span class="glow-badge positive" id="hero-change-badge">+₹ -- (+0.00%) this month</span>
+              <span class="glow-badge" id="hero-ytd-badge" style="background: rgba(56, 189, 248, 0.12); color: var(--cyan-core); border: 1px solid rgba(56, 189, 248, 0.3);">+0.00% this year</span>
+              <span class="glow-badge" id="hero-yoy-badge" style="background: rgba(168, 85, 247, 0.12); color: #C084FC; border: 1px solid rgba(168, 85, 247, 0.3);">+0.00% past 1 year</span>
+              <span class="glow-badge neutral" id="hero-latest-month">Oct 2026</span>
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+            <button type="button" class="btn-subtle" onclick="switchView('simulator')">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12h4l3-9 4 18 3-9h6"></path></svg>
+              <span>Project Future</span>
+            </button>
+            <button type="button" class="btn-emissive" onclick="switchView('entry')">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <span>Log Month</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 Core Asset Pillars with % Change Metrics -->
+      <section class="pillar-grid">
+        <div class="liquid-slab interactive-lift pillar-card reveal-item stagger-1">
+          <div class="pillar-top">
+            <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--emerald-bright);">Market Investments</span>
+            <div class="pillar-icon" style="color: var(--emerald-bright);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+            </div>
+          </div>
+          <div class="pillar-val mono-num" id="kpi-market">₹ --</div>
+          <div class="pillar-bar-well">
+            <div class="pillar-bar-fill" id="bar-market" style="width: 0%; background: linear-gradient(90deg, #059669, #34D399); box-shadow: 0 0 10px var(--emerald-glow);"></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; margin-top: 4px;">
+            <span style="color: var(--text-muted);" id="kpi-market-pct">--% Share</span>
+            <span id="kpi-market-change" style="font-weight: 700; color: var(--emerald-bright);">+0.00% this month</span>
+          </div>
+        </div>
+
+        <div class="liquid-slab interactive-lift pillar-card reveal-item stagger-2">
+          <div class="pillar-top">
+            <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--amber-bright);">Bank & Fixed</span>
+            <div class="pillar-icon" style="color: var(--amber-bright);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="6" width="20" height="14" rx="2"></rect><path d="M2 10h20"></path></svg>
+            </div>
+          </div>
+          <div class="pillar-val mono-num" id="kpi-bank">₹ --</div>
+          <div class="pillar-bar-well">
+            <div class="pillar-bar-fill" id="bar-bank" style="width: 0%; background: linear-gradient(90deg, #D97706, #FBBF24); box-shadow: 0 0 10px var(--amber-glow);"></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; margin-top: 4px;">
+            <span style="color: var(--text-muted);" id="kpi-bank-pct">--% Share</span>
+            <span id="kpi-bank-change" style="font-weight: 700; color: var(--amber-bright);">+0.00% this month</span>
+          </div>
+        </div>
+
+        <div class="liquid-slab interactive-lift pillar-card reveal-item stagger-3">
+          <div class="pillar-top">
+            <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--violet-bright);">EPF Balance</span>
+            <div class="pillar-icon" style="color: var(--violet-bright);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </div>
+          </div>
+          <div class="pillar-val mono-num" id="kpi-epf">₹ --</div>
+          <div class="pillar-bar-well">
+            <div class="pillar-bar-fill" id="bar-epf" style="width: 0%; background: linear-gradient(90deg, #7C3AED, #C084FC); box-shadow: 0 0 10px var(--violet-glow);"></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; margin-top: 4px;">
+            <span style="color: var(--text-muted);" id="kpi-epf-pct">--% Share</span>
+            <span id="kpi-epf-change" style="font-weight: 700; color: #CBD5E1;">+0.00% this month</span>
+          </div>
+        </div>
+
+        <div class="liquid-slab interactive-lift pillar-card reveal-item stagger-4">
+          <div class="pillar-top">
+            <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--cyan-core);">This Month's Change</span>
+            <div class="pillar-icon" style="color: var(--cyan-core);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+            </div>
+          </div>
+          <div class="pillar-val mono-num" id="kpi-change">₹ --</div>
+          <div class="pillar-bar-well">
+            <div class="pillar-bar-fill" style="width: 100%; background: linear-gradient(90deg, #0284C7, #38BDF8);"></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; margin-top: 4px;">
+            <span style="color: var(--emerald-bright); font-weight: 700;" id="kpi-change-pct">+0.00% this month</span>
+            <span style="color: var(--text-muted);" id="kpi-avg-pace">Avg: ₹ --</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 1 Charts: Stacked Wealth Composition + Granular Donut -->
+      <section class="bento-two-col">
+        <div class="liquid-slab chart-card reveal-item">
+          <!-- Anchored Top-Right Expand Button -->
+          <button type="button" class="btn-chart-expand" onclick="openChartFullView('networth')" title="Full Screen View" aria-label="Full screen view">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 3h6v6"></path>
+              <path d="M9 21H3v-6"></path>
+              <path d="M21 3l-7 7"></path>
+              <path d="M3 21l7-7"></path>
+            </svg>
+          </button>
+          <div class="chart-header">
+            <div class="chart-title-group">
+              <h3>Wealth Growth & Asset Layers</h3>
+              <p>See how Bank, EPF, and Market Investments stack together over time</p>
+            </div>
+            <div class="chart-header-actions">
+              <div class="segment-well">
+                <button type="button" class="segment-btn active" id="btn-mode-stacked" onclick="setTrajectoryMode('stacked')">
+                  <span class="label-full">Stacked Layers</span>
+                  <span class="label-short">Stacked</span>
+                </button>
+                <button type="button" class="segment-btn" id="btn-mode-total" onclick="setTrajectoryMode('total')">
+                  <span class="label-full">Total Curve</span>
+                  <span class="label-short">Total</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="canvas-holder" style="min-height: 270px;">
+            <div class="chart-timeline-inner" style="height: 270px;">
+              <canvas id="chart-networth"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="liquid-slab reveal-item">
+          <div class="chart-header">
+            <div class="chart-title-group">
+              <h3>Detailed Asset Split</h3>
+              <p>Current weight across 7 grouped categories (9 accounts)</p>
+            </div>
+          </div>
+          <div class="canvas-holder" style="min-height: 270px;">
+            <canvas id="chart-allocation"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 2 Chart: Investment Trajectory vs Market Benchmarks -->
+      <section class="liquid-slab chart-card reveal-item">
+        <!-- Anchored Top-Right Expand Button -->
+        <button type="button" class="btn-chart-expand" onclick="openChartFullView('reaction')" title="Full Screen View" aria-label="Full screen view">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h6v6"></path>
+            <path d="M9 21H3v-6"></path>
+            <path d="M21 3l-7 7"></path>
+            <path d="M3 21l7-7"></path>
+          </svg>
+        </button>
+        <div class="chart-header">
+          <div class="chart-title-group">
+            <h3>Investment Trajectory vs Market Benchmarks</h3>
+            <p>Compare how your Mutual Funds align with Nifty 50, and how your Gold & Silver investments track bullion market rates</p>
+          </div>
+          <div class="chart-header-actions">
+            <div class="segment-well">
+              <button type="button" class="segment-btn active" id="btn-react-mf" onclick="setReactionFilter('mf')">
+                <span class="label-full">Mutual Funds vs Nifty 50</span>
+                <span class="label-short">MF / Nifty</span>
+              </button>
+              <button type="button" class="segment-btn" id="btn-react-gold" onclick="setReactionFilter('gold')">
+                <span class="label-full">Gold vs Gold Rate</span>
+                <span class="label-short">Gold</span>
+              </button>
+              <button type="button" class="segment-btn" id="btn-react-silver" onclick="setReactionFilter('silver')">
+                <span class="label-full">Silver vs Silver Rate</span>
+                <span class="label-short">Silver</span>
+              </button>
+              <button type="button" class="segment-btn" id="btn-react-bank" onclick="setReactionFilter('bank')">
+                <span class="label-full">Bank vs Repo Rate</span>
+                <span class="label-short">Bank/Repo</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="canvas-holder" style="min-height: 290px;">
+          <div class="chart-timeline-inner" style="height: 290px;">
+            <canvas id="chart-reaction"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 3 Chart: Monthly Wealth Additions -->
+      <section class="liquid-slab chart-card reveal-item">
+        <!-- Anchored Top-Right Expand Button -->
+        <button type="button" class="btn-chart-expand" onclick="openChartFullView('monthlyChange')" title="Full Screen View" aria-label="Full screen view">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h6v6"></path>
+            <path d="M9 21H3v-6"></path>
+            <path d="M21 3l-7 7"></path>
+            <path d="M3 21l7-7"></path>
+          </svg>
+        </button>
+        <div class="chart-header">
+          <div class="chart-title-group">
+            <h3>Monthly Wealth Added (₹)</h3>
+            <p>Month-by-month net additions from fresh savings and market movement</p>
+          </div>
+          <div class="chart-header-actions">
+            <span class="glow-badge positive">Monthly Additions vs Dips</span>
+          </div>
+        </div>
+        <div class="canvas-holder" style="min-height: 210px;">
+          <div class="chart-timeline-inner" style="height: 210px;">
+            <canvas id="chart-monthly-change"></canvas>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ======================================================================
+         VIEW 2: YEARLY VIEW (Year-by-Year Summary & Category Breakdown)
+         ====================================================================== -->
+    <main id="view-yearly" class="view-section">
+      <section class="liquid-slab focal-glow-cyan">
+        <div class="chart-header" style="margin-bottom: 4px;">
+          <div class="chart-title-group">
+            <h3>Year-by-Year Wealth Summary</h3>
+            <p>Annual progress, total wealth added each year, and closing balances across categories</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dynamic Year Cards (generated from live portfolio data) -->
+      <section class="yearly-cards-grid" id="yearly-cards-container"></section>
+
+      <!-- Yearly Charts -->
+      <section class="bento-two-col">
+        <div class="liquid-slab">
+          <div class="chart-header">
+            <div class="chart-title-group">
+              <h3>Year-End Asset Pillars</h3>
+              <p>Closing Bank & Fixed, EPF, and Market Investments by year</p>
+            </div>
+          </div>
+          <div class="canvas-holder scrollable-timeline" style="min-height: 260px;">
+            <div class="chart-timeline-inner" style="height: 260px;">
+              <canvas id="chart-yearly-pillars"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="liquid-slab">
+          <div class="chart-header">
+            <div class="chart-title-group">
+              <h3>New Wealth Added Per Year</h3>
+              <p>Total net wealth added during each calendar year</p>
+            </div>
+          </div>
+          <div class="canvas-holder scrollable-timeline" style="min-height: 260px;">
+            <div class="chart-timeline-inner" style="height: 260px;">
+              <canvas id="chart-yearly-added"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Year-End Category Comparison Table -->
+      <section class="liquid-slab">
+        <div class="chart-header">
+          <div class="chart-title-group">
+            <h3>Year-End Category Breakdown</h3>
+            <p>Closing snapshot of every asset class at the end of each year</p>
+          </div>
+        </div>
+        <div class="liquid-table-wrap" style="overflow-x: auto; border-radius: 14px; background: var(--glass-well); box-shadow: var(--ao-recessed-well); padding: 4px;">
+          <table style="width: 100%; border-collapse: separate; border-spacing: 0 4px; min-width: 680px; font-size: 12.5px; text-align: center;">
+            <thead>
+              <tr style="border-bottom: 1px solid rgba(255,255,255,0.08); color: var(--text-muted); text-align: center;">
+                <th style="padding: 12px 10px; text-align: center;">Year</th>
+                <th style="padding: 12px 10px; text-align: center;">Bank & FDs</th>
+                <th style="padding: 12px 10px; text-align: center;">SBI PPF</th>
+                <th style="padding: 12px 10px; text-align: center;">EPF</th>
+                <th style="padding: 12px 10px; text-align: center;">Mutual Funds</th>
+                <th style="padding: 12px 10px; text-align: center;">Gold & Silver</th>
+                <th style="padding: 12px 10px; text-align: center; color: var(--cyan-core);">Closing Wealth</th>
+                <th style="padding: 12px 10px; text-align: center; color: var(--emerald-bright);">Added in Year</th>
+                <th style="padding: 12px 10px; text-align: center; color: var(--emerald-bright);">Annual Growth (%)</th>
+              </tr>
+            </thead>
+            <tbody id="yearly-table-body" class="mono-num"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- ======================================================================
+         VIEW 3: YEAR-WISE SIMULATOR & OPTIONAL MILESTONES
+         ====================================================================== -->
+    <main id="view-simulator" class="view-section">
+      <!-- Year-Wise Simulator -->
+      <section class="liquid-slab focal-glow-cyan">
+        <div class="chart-header">
+          <div class="chart-title-group">
+            <h3>Wealth Simulator</h3>
+            <p>Compound projection from current wealth</p>
+          </div>
+          <span class="glow-badge positive" id="sim-horizon-badge">To 2031</span>
+        </div>
+
+        <div class="sim-grid">
+          <!-- Sliders Column -->
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="slider-group">
+              <div class="slider-top">
+                <span class="slider-label">Horizon</span>
+                <span class="slider-readout" id="val-sim-years">5 Yrs</span>
+              </div>
+              <input type="range" id="sim-years" class="liquid-slider" min="1" max="15" step="1" value="5" oninput="runYearSimulator()">
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-top">
+                <span class="slider-label">Monthly Savings</span>
+                <span class="slider-readout" id="val-sim-monthly">₹ 75,000</span>
+              </div>
+              <input type="range" id="sim-monthly" class="liquid-slider" min="10000" max="300000" step="5000" value="75000" oninput="runYearSimulator()">
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-top">
+                <span class="slider-label">Annual Step-Up</span>
+                <span class="slider-readout" id="val-sim-stepup">8% / yr</span>
+              </div>
+              <input type="range" id="sim-stepup" class="liquid-slider" min="0" max="20" step="1" value="8" oninput="runYearSimulator()">
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-top">
+                <span class="slider-label">Expected Return</span>
+                <span class="slider-readout" id="val-sim-rate">11.5% / yr</span>
+              </div>
+              <input type="range" id="sim-rate" class="liquid-slider" min="6" max="18" step="0.5" value="11.5" oninput="runYearSimulator()">
+            </div>
+          </div>
+
+          <!-- Output Column -->
+          <div style="display: flex; flex-direction: column; gap: 14px; width: 100%; min-width: 0;">
+            <div class="sim-result-card liquid-slab" style="padding: 16px; border-radius: 18px; background: var(--glass-well); box-shadow: var(--ao-recessed-well); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; width: 100%; max-width: 100%; box-sizing: border-box;">
+              <div>
+                <div class="eyebrow-tag" id="sim-target-year-label">Wealth in 2031</div>
+                <div class="hero-number-glow" style="font-size: 28px;" id="sim-final-wealth">₹ --</div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 4px; text-align: left;">
+                <span style="font-size: 11.5px; color: var(--text-secondary); white-space: nowrap;">New Savings: <strong class="mono-num" style="color: #FFF;" id="sim-total-contrib">₹ --</strong></span>
+                <span style="font-size: 11.5px; color: var(--emerald-bright); white-space: nowrap;">Returns: <strong class="mono-num" id="sim-total-gain">+₹ --</strong></span>
+              </div>
+            </div>
+
+            <div class="canvas-holder" style="min-height: 225px; width: 100%; min-width: 0;">
+              <div class="chart-timeline-inner" style="height: 225px;">
+                <canvas id="chart-simulator"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Year-by-Year Simulator Schedule Table -->
+        <div class="liquid-table-wrap" style="margin-top: 16px; max-height: 240px; overflow-y: auto; overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%; max-width: 100%; border-radius: 14px; background: var(--glass-well); box-shadow: var(--ao-recessed-well); padding: 4px;">
+          <table style="width: 100%; min-width: 480px; border-collapse: separate; border-spacing: 0 4px; font-size: 12px; text-align: center;">
+            <thead>
+              <tr style="border-bottom: 1px solid rgba(255,255,255,0.08); color: var(--text-muted); text-align: center; position: sticky; top: 0; background: #050914;">
+                <th style="padding: 10px 12px; text-align: center; white-space: nowrap;">Year</th>
+                <th style="padding: 10px 12px; text-align: center; white-space: nowrap;">Monthly SIP</th>
+                <th style="padding: 10px 12px; text-align: center; white-space: nowrap;">Saved</th>
+                <th style="padding: 10px 12px; text-align: center; white-space: nowrap;">Growth</th>
+                <th style="padding: 10px 12px; text-align: center; color: var(--cyan-core); white-space: nowrap;">Closing Wealth</th>
+              </tr>
+            </thead>
+            <tbody id="sim-year-table-body" class="mono-num"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Optional Multi-Category Milestones Section -->
+      <section class="liquid-slab focal-glow-emerald">
+        <div class="chart-header" style="margin-bottom: 8px;">
+          <div class="chart-title-group">
+            <h3>Category Milestones</h3>
+            <p>Track custom targets for specific asset categories</p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <button type="button" class="btn-subtle" id="btn-toggle-milestones" onclick="toggleMilestonesVisibility()">Hide</button>
+            <button type="button" class="btn-emissive" onclick="toggleAddMilestoneForm()">+ Target</button>
+          </div>
+        </div>
+
+        <!-- Collapsible Add Milestone Form -->
+        <div id="milestone-form-drawer" style="display: none; margin: 14px 0; padding: 16px; border-radius: 16px; background: var(--glass-well); box-shadow: var(--ao-recessed-well);">
+          <div style="font-size: 12.5px; font-weight: 800; color: var(--cyan-core); margin-bottom: 12px;">Create New Category Milestone</div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end;">
+            <div>
+              <label style="display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 5px;">Milestone Name</label>
+              <input type="text" id="ms-in-title" placeholder="e.g., ₹30L in Mutual Funds" class="recessed-num-input" style="text-align: left; padding-left: 12px;">
+            </div>
+            <div>
+              <label style="display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 5px;">Target Category</label>
+              <select id="ms-in-category" class="recessed-num-input" style="text-align: left; padding-left: 12px; cursor: pointer;">
+                <option value="net_worth">Total Portfolio Wealth</option>
+                <option value="mf">Mutual Funds</option>
+                <option value="total_market">All Market Assets (MF + Gold + Silver)</option>
+                <option value="precious">Gold + Silver Combined</option>
+                <option value="gold">Gold Only</option>
+                <option value="silver">Silver Only</option>
+                <option value="total_bank">Bank & Fixed Deposits</option>
+                <option value="epf">EPF Balance</option>
+                <option value="sbi_ppf">SBI PPF</option>
+              </select>
+            </div>
+            <div>
+              <label style="display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 5px;">Target Amount (₹)</label>
+              <input type="number" id="ms-in-target" placeholder="3000000" class="recessed-num-input" style="padding-left: 12px;">
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button type="button" class="btn-emissive" style="flex: 1;" onclick="addCustomMilestone()">Save Target</button>
+              <button type="button" class="btn-subtle" onclick="toggleAddMilestoneForm()">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Milestones Cards Grid -->
+        <div id="milestones-content-wrap" style="margin-top: 12px;">
+          <div class="milestones-grid" id="milestones-grid"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ======================================================================
+         VIEW 4: LOG MONTHLY SAVINGS (Zero Spinners + Scroll-Wheel Locked)
+         ====================================================================== -->
+    <main id="view-entry" class="view-section">
+      <div class="entry-form-wrap">
+        <div class="liquid-slab" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; position: relative; z-index: 50;">
+          <div>
+            <h2 style="font-size: 17px; font-weight: 800; color: #FFF;">Log Monthly Balances</h2>
+            <p style="font-size: 12px; color: var(--text-muted);">Scroll-safe inputs — scrolling the page will never accidentally alter your figures</p>
+          </div>
+          <div class="custom-month-picker-wrap" id="custom-month-picker-wrap">
+            <input type="hidden" id="form-month" onchange="onFormMonthChange()">
+            
+            <div class="month-stepper-control">
+              <button type="button" class="month-step-btn" onclick="stepMonth(-1)" title="Previous Month" aria-label="Previous Month">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              
+              <button type="button" id="custom-month-btn" class="month-trigger-btn" onclick="toggleMonthPopover(event)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--cyan-core); flex-shrink: 0;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                <span id="custom-month-label" class="month-trigger-text">Select Month</span>
+                <svg class="month-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+
+              <button type="button" class="month-step-btn" onclick="stepMonth(1)" title="Next Month" aria-label="Next Month">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
+
+            <!-- Custom Liquid Frosted Glass Month Popover -->
+            <div id="custom-month-popover" class="liquid-month-popover">
+              <div class="popover-year-header">
+                <button type="button" class="popover-nav-btn" onclick="changePickerYear(-1)" title="Previous Year">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <span id="picker-year-title" class="picker-year-display">2026</span>
+                <button type="button" class="popover-nav-btn" onclick="changePickerYear(1)" title="Next Year">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+              </div>
+
+              <!-- 12 Month Grid -->
+              <div id="picker-months-grid" class="popover-months-grid"></div>
+
+              <!-- Popover Footer -->
+              <div class="popover-footer">
+                <button type="button" class="popover-quick-btn" onclick="selectPickerToday()">
+                  Current Month
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Preview Slab -->
+        <div class="liquid-slab focal-glow-cyan live-wealth-preview-card">
+          <div style="min-width: 0; flex: 1 1 auto;">
+            <div class="eyebrow-tag">Live Total Wealth Preview</div>
+            <div id="live-form-networth" class="mono-num" style="font-size: 26px; font-weight: 800; color: #FFF;">₹ 0</div>
+          </div>
+          <span id="live-form-diff" class="glow-badge neutral" style="flex-shrink: 0;">No change</span>
+        </div>
+
+        <!-- 2-Column Responsive Layout for Clean Desktop Alignment & Full-Width Harmony -->
+        <div class="entry-grid-2col">
+          <!-- Column 1: Bank Accounts & Fixed Deposits + EPF -->
+          <div style="display: flex; flex-direction: column; gap: 16px;">
+            <!-- 1. Bank Accounts & Deposits -->
+            <div class="liquid-slab">
+              <div class="form-section-header" style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px;">
+                <span style="font-size: 13px; font-weight: 800; color: var(--amber-bright); text-transform: uppercase; letter-spacing: 0.6px;">Bank Accounts & Fixed Deposits</span>
+                <span class="glow-badge neutral mono-num" id="sub-bank">₹ 0</span>
+              </div>
+              <div class="horizontal-ruler"></div>
+
+              <div class="field-row">
+                <div>
+                  <div style="font-weight: 600; color: var(--text-primary);">HDFC Savings</div>
+                  <div style="font-size: 11px; color: var(--text-muted);" id="diff-hdfcSav">No change</div>
+                </div>
+                <div class="recessed-input-wrap">
+                  <span class="curr-prefix">₹</span>
+                  <input type="number" step="0.01" id="in-hdfcSav" class="recessed-num-input" oninput="recalcFormLive(true)">
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div>
+                  <div style="font-weight: 600; color: var(--text-primary);">HDFC Deposits (FD/RD)</div>
+                  <div style="font-size: 11px; color: var(--text-muted);" id="diff-hdfcDep">No change</div>
+                </div>
+                <div class="recessed-input-wrap">
+                  <span class="curr-prefix">₹</span>
+                  <input type="number" step="0.01" id="in-hdfcDep" class="recessed-num-input" oninput="recalcFormLive(true)">
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div>
+                  <div style="font-weight: 600; color: var(--text-primary);">SBI Savings</div>
+                  <div style="font-size: 11px; color: var(--text-muted);" id="diff-sbiSav">No change</div>
+                </div>
+                <div class="recessed-input-wrap">
+                  <span class="curr-prefix">₹</span>
+                  <input type="number" step="0.01" id="in-sbiSav" class="recessed-num-input" oninput="recalcFormLive(true)">
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div>
+                  <div style="font-weight: 600; color: var(--text-primary);">SBI Deposits (FD)</div>
+                  <div style="font-size: 11px; color: var(--text-muted);" id="diff-sbiDep">No change</div>
+                </div>
+                <div class="recessed-input-wrap">
+                  <span class="curr-prefix">₹</span>
+                  <input type="number" step="0.01" id="in-sbiDep" class="recessed-num-input" oninput="recalcFormLive(true)">
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div>
+                  <div style="font-weight: 600; color: var(--text-primary);">SBI PPF</div>
+                  <div style="font-size: 11px; color: var(--text-muted);" id="diff-sbiPpf">No change</div>
+                </div>
+                <div class="recessed-input-wrap">
+                  <span class="curr-prefix">₹</span>
+                  <input type="number" step="0.01" id="in-sbiPpf" class="recessed-num-input" oninput="recalcFormLive(true)">
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. EPF -->
+            <div class="liquid-slab">
+              <div class="form-section-header" style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px;">
+                <span style="font-size: 13px; font-weight: 800; color: var(--violet-bright); text-transform: uppercase; letter-spacing: 0.6px;">Employee Provident Fund (EPF)</span>
+                <span class="glow-badge neutral mono-num" id="sub-epf">₹ 0</span>
+              </div>
+              <div class="horizontal-ruler"></div>
+              <div class="field-row">
+                <div>
+                  <div style="font-weight: 600; color: var(--text-primary);">EPF Total Balance</div>
+                  <div style="font-size: 11px; color: var(--text-muted);" id="diff-epf">No change</div>
+                </div>
+                <div class="recessed-input-wrap">
+                  <span class="curr-prefix">₹</span>
+                  <input type="number" step="0.01" id="in-epf" class="recessed-num-input" oninput="recalcFormLive(true)">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 2: Market Investments + Notes + Action Buttons -->
+          <div style="display: flex; flex-direction: column; gap: 16px;">
+            <!-- 3. Market Investments -->
+            <div class="liquid-slab">
+              <div class="form-section-header" style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px;">
+                <span style="font-size: 13px; font-weight: 800; color: var(--emerald-bright); text-transform: uppercase; letter-spacing: 0.6px;">Market Investments</span>
+                <span class="glow-badge positive mono-num" id="sub-market">₹ 0</span>
+              </div>
+              <div class="horizontal-ruler"></div>
+
+              <div class="field-row">
+                <div>
+                  <div style="font-weight: 600; color: var(--text-primary);">Mutual Funds</div>
+                  <div style="font-size: 11px; color: var(--text-muted);" id="diff-mf">No change</div>
+                </div>
+                <div class="recessed-input-wrap">
+                  <span class="curr-prefix">₹</span>
+                  <input type="number" step="0.01" id="in-mf" class="recessed-num-input" oninput="recalcFormLive(true)">
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div>
+                  <div style="font-weight: 600; color: var(--text-primary);">Gold</div>
+                  <div style="font-size: 11px; color: var(--text-muted);" id="diff-gold">No change</div>
+                </div>
+                <div class="recessed-input-wrap">
+                  <span class="curr-prefix">₹</span>
+                  <input type="number" step="0.01" id="in-gold" class="recessed-num-input" oninput="recalcFormLive(true)">
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div>
+                  <div style="font-weight: 600; color: var(--text-primary);">Silver</div>
+                  <div style="font-size: 11px; color: var(--text-muted);" id="diff-silver">No change</div>
+                </div>
+                <div class="recessed-input-wrap">
+                  <span class="curr-prefix">₹</span>
+                  <input type="number" step="0.01" id="in-silver" class="recessed-num-input" oninput="recalcFormLive(true)">
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Notes -->
+            <div class="liquid-slab">
+              <div style="margin-bottom: 8px; font-size: 12.5px; font-weight: 800; color: var(--cyan-core); text-transform: uppercase; letter-spacing: 0.5px;">Monthly Notes (Optional)</div>
+              <textarea id="in-notes" class="log-notes-textarea" oninput="markFormDirty()" placeholder="Add context for this month (e.g., bonus invested, major purchase, market swing)..."></textarea>
+            </div>
+
+            <div class="log-actions-bar">
+              <button type="button" class="btn-subtle btn-log-action btn-log-reset" onclick="resetFormToDefaults()">Reset Form</button>
+              <button type="button" class="btn-emissive btn-log-action btn-log-save" id="btn-save" onclick="submitMonthlyForm()">Save Snapshot</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ======================================================================
+         VIEW 5: MONTHLY HISTORY
+         ====================================================================== -->
+    <main id="view-history" class="view-section">
+      <div class="liquid-slab" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div>
+          <h2 style="font-size: 17px; font-weight: 800; color: #FFF;">Monthly History</h2>
+          <p style="font-size: 12px; color: var(--text-muted);" id="history-count-meta">All recorded monthly snapshots</p>
+        </div>
+        <div class="segment-well" id="history-year-filters">
+          <button type="button" class="segment-btn active" data-year="all" onclick="filterHistory('all', this)">All</button>
+        </div>
+      </div>
+
+      <div id="history-records-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
+    </main>
+    </div> <!-- /views-stage -->
+  </div> <!-- /app-shell -->
+
+  <!-- Mobile Bottom Glass Dock -->
+  <nav class="mobile-dock" id="mobile-dock">
+    <div class="dock-glider-pill" id="dock-glider-pill"></div>
+    <button type="button" class="dock-btn active" data-view="dashboard" onclick="switchView('dashboard')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+      <span>Overview</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="yearly" onclick="switchView('yearly')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+      <span>Yearly</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="simulator" onclick="switchView('simulator')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+      <span>Simulator</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="entry" onclick="switchView('entry')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"></path></svg>
+      <span>Log</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="history" onclick="switchView('history')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 7v5l4 2"></path><circle cx="12" cy="12" r="9"></circle></svg>
+      <span>History</span>
+    </button>
+  </nav>
+
+  <!-- 10-Second Undo Deletion Toast -->
+  <div id="undo-toast" class="liquid-undo-toast">
+    <div class="undo-toast-content">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--coral-bright)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+      <span>Deleted <strong id="undo-month-label" style="color: #FFF;">Month</strong></span>
+      <span class="undo-timer-badge" id="undo-timer-count">10s</span>
+    </div>
+    <button type="button" class="btn-undo-action" onclick="executeUndoDeletion()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+      <span>Undo</span>
+    </button>
+    <button type="button" class="undo-dismiss-btn" onclick="commitPendingDeletionNow()" title="Dismiss">✕</button>
+    <div class="undo-progress-bar" id="undo-progress-bar"></div>
+  </div>
+
+  <!-- High-Fidelity Chart Full Screen View Modal -->
+  <div id="chart-fullview-backdrop" role="dialog" aria-modal="true" aria-labelledby="fullview-title" class="liquid-chart-fullview-backdrop" onclick="closeChartFullViewOnBackdrop(event)">
+    <div class="liquid-chart-fullview-dialog" onclick="event.stopPropagation()">
+      <!-- Minimalist Single-Row Header with Title, Controls, Reset Zoom, and Single Close Button -->
+      <div class="fullview-dialog-header">
+        <div class="fullview-title-wrap">
+          <h3 class="fullview-title" id="fullview-title">Wealth Growth & Asset Layers</h3>
+        </div>
+        <div class="fullview-header-controls-bar" id="fullview-header-controls"></div>
+        <div class="fullview-header-right">
+          <button type="button" class="btn-fullview-rotate" id="btn-fullview-rotate" onclick="toggleFullViewOrientation()" title="Rotate Graph Horizontally (Landscape)" aria-label="Rotate Graph Horizontally">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+            </svg>
+          </button>
+          <button type="button" class="btn-reset-zoom" onclick="resetFullViewZoom()" title="Reset Zoom" aria-label="Reset Zoom">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+            <span class="reset-label">Reset</span>
+          </button>
+          <button type="button" class="btn-fullview-close" onclick="closeChartFullView()" title="Close Full Screen (Esc)" aria-label="Close Full Screen View">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Expansive Canvas Viewport - Takes 92%+ of Dialog with Ample Bottom Clearance -->
+      <div class="fullview-canvas-wrap">
+        <canvas id="chart-fullview-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Single Month Breakdown & Category Deep Dive Modal -->
+  <div id="month-detail-backdrop" role="dialog" aria-modal="true" aria-labelledby="month-detail-title" class="liquid-modal-backdrop" onclick="closeMonthDetailOverlayOnBackdrop(event)">
+    <div class="liquid-modal-dialog month-detail-dialog" onclick="event.stopPropagation()">
+      <!-- Top-Right Pinned Close Button -->
+      <button type="button" class="btn-overlay-close" onclick="closeMonthDetailOverlay()" title="Close Breakdown" aria-label="Close Breakdown">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <div class="modal-header month-detail-header">
+        <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0;">
+          <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;">
+            <h3 id="month-detail-title" style="font-size: 16px; font-weight: 800; color: #FFF; margin: 0; letter-spacing: -0.2px;">Month Breakdown</h3>
+            <span class="glow-badge positive" id="month-detail-growth-pill" style="font-size: 11px; padding: 2px 7px;">+₹0 (0.00%)</span>
+          </div>
+          <p style="font-size: 11px; color: var(--text-muted); margin: 0;">Asset allocation & holdings snapshot</p>
+        </div>
+      </div>
+
+      <div class="modal-body month-detail-body">
+        <!-- Total Net Worth Hero Card -->
+        <div class="liquid-slab" style="padding: 12px 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(16, 185, 129, 0.08)); border-color: rgba(56, 189, 248, 0.3);">
+          <div>
+            <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--cyan-core); font-weight: 700;">Total Net Worth</div>
+            <div id="month-detail-networth" class="mono-num" style="font-size: 22px; font-weight: 800; color: #FFF; margin-top: 2px; letter-spacing: -0.3px;">₹0</div>
+          </div>
+          <button type="button" class="btn-action-icon edit" id="month-detail-edit-btn" title="Edit Month Figures" aria-label="Edit Month Figures" style="width: 36px; height: 36px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+          </button>
+        </div>
+
+        <!-- 4 Major Pillars Breakdown Grid -->
+        <div class="month-detail-pillars-grid" id="month-detail-pillars"></div>
+
+        <!-- Detailed Individual Assets Breakdown -->
+        <div class="liquid-slab" style="padding: 12px 14px; margin-bottom: 10px;">
+          <div style="font-size: 11px; font-weight: 800; color: #CBD5E1; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Account Breakdown</div>
+          <div id="month-detail-items" class="month-detail-items-grid"></div>
+        </div>
+
+        <!-- Note Section -->
+        <div id="month-detail-note-box" class="liquid-slab" style="padding: 10px 14px; margin-top: 10px; display: none;">
+          <div style="font-size: 10.5px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin-bottom: 3px;">Month Note</div>
+          <div id="month-detail-note-text" style="font-size: 12.5px; color: #E2E8F0; line-height: 1.45; white-space: pre-wrap;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Note Full View & Editor Modal (View First, One-Click Edit) -->
+  <div id="note-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="note-modal-title" class="liquid-modal-backdrop" onclick="if(event.target===this) closeNoteModal()">
+    <div class="liquid-modal-dialog note-modal-dialog" onclick="event.stopPropagation()">
+      <button type="button" class="btn-overlay-close" onclick="closeNoteModal()" title="Close Note" aria-label="Close Note">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+      <div class="modal-header note-modal-header">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 8px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--cyan-core)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+            <polyline points="10 9 9 9 8 9"></polyline>
+          </svg>
+          <span id="note-modal-title" style="font-size: 16px; font-weight: 800; color: #FFF; margin: 0; letter-spacing: -0.2px;">Note for October 2026</span>
+        </div>
+      </div>
+
+      <div class="modal-body note-modal-body">
+        <!-- VIEW MODE: Clean, distraction-free reading with single close action -->
+        <div id="note-view-container" class="note-view-container">
+          <div id="note-view-text" class="note-view-text"></div>
+          <div class="modal-footer" style="padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); margin-top: 16px; display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" class="btn-subtle" onclick="closeNoteModal()">Close</button>
+            <button type="button" class="btn-emissive" onclick="switchToEditNoteMode()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="margin-right:4px;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+              <span>Edit Note</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- EDIT MODE: Dedicated note editing with Save, Back & Cancel -->
+        <div id="note-edit-container" class="note-edit-container" style="display:none;">
+          <textarea id="note-modal-textarea" class="modal-textarea" placeholder="Add context for this month (e.g., Annual bonus credited, market correction, vehicle down payment)..."></textarea>
+          <div class="modal-footer" style="padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); margin-top: 16px; display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" class="btn-subtle" id="btn-note-view-back" onclick="switchToViewNoteMode()" style="display:none;">Back to View</button>
+            <button type="button" class="btn-subtle" id="btn-note-cancel" onclick="closeNoteModal()">Cancel</button>
+            <button type="button" class="btn-emissive" id="btn-save-note" onclick="saveNoteFromModal()">
+              <span>Save Note</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <?!= include('Scripts'); ?>
+</body>
+</html>
