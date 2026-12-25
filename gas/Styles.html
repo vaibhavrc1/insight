@@ -1053,10 +1053,13 @@
 
   
   /* =========================================================================
-     SILK PRISM SWEEP SYSTEM (Self-Clipping Frame & 30% Softer Intensity)
-     Self-clipping ensures all slabs (including overflow:visible popover headers)
-     receive the animation strictly contained to their exact rounded perimeters.
-     Light intensity reduced by 30% for ultra-luxurious, subtle glass reflections.
+     UNIFIED WORLD-SPACE 3D GLASS FLARE ENGINE
+     - Single global diagonal light wave crosses all visible tiles in lockstep.
+     - 3 layers per slab (all inset: 0, zero 300% VRAM bloat, self-clipped):
+       1) .silk-prism-layer::before  -> Soft broad glass-face sheen + dispersion
+       2) .silk-prism-layer::after   -> Thick curved 3D inner chamfer meniscus
+       3) .silk-bevel-rim            -> Crisp 2px rounded bevel bending around corners
+                                        + specular corner arc lens + subtle internal bounce
      ========================================================================= */
   .liquid-slab > .silk-prism-layer,
   .silk-prism-layer {
@@ -1066,86 +1069,120 @@
     overflow: hidden;
     pointer-events: none !important;
     z-index: 2;
+    opacity: var(--flare-op, 0);
+    will-change: opacity;
   }
 
+  /* 1. Soft global face sheen (aligned to exact viewport light plane via --flare-d) */
+  .silk-prism-layer::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none !important;
+    background-image: linear-gradient(
+      135deg,
+      transparent calc(var(--flare-d, -500px) - 210px),
+      rgba(192, 132, 252, 0.045) calc(var(--flare-d, -500px) - 125px),
+      rgba(56, 189, 248, 0.085) calc(var(--flare-d, -500px) - 55px),
+      rgba(255, 255, 255, 0.145) var(--flare-d, -500px),
+      rgba(52, 211, 153, 0.080) calc(var(--flare-d, -500px) + 58px),
+      rgba(251, 191, 36, 0.042) calc(var(--flare-d, -500px) + 128px),
+      transparent calc(var(--flare-d, -500px) + 215px)
+    );
+  }
+
+  /* 2. Thick 3D curved inner chamfer / meniscus refraction (slightly offset inward from outer rim) */
   .silk-prism-layer::after {
     content: "";
     position: absolute;
-    top: -100%;
-    left: -100%;
-    width: 300%;
-    height: 300%;
-    background: linear-gradient(
-      135deg,
-      transparent 35%,
-      rgba(192, 132, 252, 0.13) 42%,
-      rgba(56, 189, 248, 0.22) 47%,
-      rgba(255, 255, 255, 0.49) 50%,
-      rgba(52, 211, 153, 0.24) 53%,
-      rgba(251, 191, 36, 0.14) 58%,
-      transparent 65%
-    );
+    inset: 0;
+    border-radius: inherit;
+    padding: 11px;
     pointer-events: none !important;
-    opacity: 0;
-    transform: translate3d(-40%, -40%, 0);
-    will-change: transform, opacity;
-    transition: none !important;
+    background-image:
+      /* Opposite-corner subtle internal bounce (total internal reflection) */
+      radial-gradient(
+        180px circle at var(--bounce-x, 100%) var(--bounce-y, 100%),
+        rgba(52, 211, 153, calc(var(--bounce-op, 0) * 0.24)) 0%,
+        rgba(56, 189, 248, calc(var(--bounce-op, 0) * 0.12)) 42%,
+        transparent 75%
+      ),
+      /* Offset inner chamfer glow */
+      linear-gradient(
+        135deg,
+        transparent calc(var(--flare-d, -500px) - 108px),
+        rgba(192, 132, 252, 0.16) calc(var(--flare-d, -500px) - 52px),
+        rgba(56, 189, 248, 0.30) calc(var(--flare-d, -500px) - 14px),
+        rgba(255, 255, 255, 0.26) calc(var(--flare-d, -500px) + 6px),
+        rgba(52, 211, 153, 0.22) calc(var(--flare-d, -500px) + 38px),
+        rgba(251, 191, 36, 0.12) calc(var(--flare-d, -500px) + 78px),
+        transparent calc(var(--flare-d, -500px) + 122px)
+      );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
   }
 
-  /* 1. Slide / Tab Switching Entrance (135deg Perpendicular Edge-to-Edge Sweep - Responsive Start & Normalized Speed) */
+  /* 3. Crisp 2px outer rounded bevel rim — bends tightly around every curved corner! */
+  .liquid-slab > .silk-bevel-rim,
+  .silk-bevel-rim {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.8px;
+    pointer-events: none !important;
+    z-index: 6;
+    opacity: var(--flare-op, 0);
+    will-change: opacity;
+    background-image:
+      /* Leading rounded-corner specular crescent lens (follows exact perimeter entry point) */
+      radial-gradient(
+        96px circle at var(--arc1-x, -200px) var(--arc1-y, -200px),
+        rgba(255, 255, 255, 0.92) 0%,
+        rgba(186, 230, 253, 0.62) 28%,
+        rgba(56, 189, 248, 0.26) 56%,
+        transparent 78%
+      ),
+      /* Secondary refracted corner crescent (bends around opposite/trailing arc) */
+      radial-gradient(
+        104px circle at var(--arc2-x, -200px) var(--arc2-y, -200px),
+        rgba(255, 255, 255, 0.72) 0%,
+        rgba(110, 231, 183, 0.45) 32%,
+        rgba(192, 132, 252, 0.20) 58%,
+        transparent 80%
+      ),
+      /* Continuous world-space Fresnel bevel highlight tracing top/left -> right/bottom edges */
+      linear-gradient(
+        135deg,
+        transparent calc(var(--flare-d, -500px) - 130px),
+        rgba(192, 132, 252, 0.42) calc(var(--flare-d, -500px) - 66px),
+        rgba(56, 189, 248, 0.74) calc(var(--flare-d, -500px) - 24px),
+        rgba(255, 255, 255, 0.95) var(--flare-d, -500px),
+        rgba(52, 211, 153, 0.68) calc(var(--flare-d, -500px) + 26px),
+        rgba(251, 191, 36, 0.34) calc(var(--flare-d, -500px) + 68px),
+        transparent calc(var(--flare-d, -500px) + 132px)
+      ),
+      /* Whisper-soft opposite-corner internal rim exit bounce */
+      radial-gradient(
+        110px circle at var(--bounce-x, 100%) var(--bounce-y, 100%),
+        rgba(167, 243, 208, calc(var(--bounce-op, 0) * 0.52)) 0%,
+        rgba(56, 189, 248, calc(var(--bounce-op, 0) * 0.22)) 48%,
+        transparent 80%
+      );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+
+  /* Disable old independent per-tile silk keyframes so only the unified flare runs */
   .view-section.tab-hologram-landing .liquid-slab .silk-prism-layer::after {
-    opacity: 0.70;
-    animation: silkPrismPass var(--prism-dur, 3.6s) cubic-bezier(0.18, 0.62, 0.32, 1) 1 forwards;
+    animation: none !important;
   }
 
-  /* Stagger delays matching incoming cards for natural cascade */
-  .view-section.tab-hologram-landing > *:nth-child(1) .silk-prism-layer::after { animation-delay: 0ms !important; }
-  .view-section.tab-hologram-landing > *:nth-child(2) .silk-prism-layer::after { animation-delay: 140ms !important; }
-  .view-section.tab-hologram-landing > *:nth-child(3) .silk-prism-layer::after { animation-delay: 280ms !important; }
-  .view-section.tab-hologram-landing > *:nth-child(4) .silk-prism-layer::after { animation-delay: 420ms !important; }
-  .view-section.tab-hologram-landing > *:nth-child(n+5) .silk-prism-layer::after { animation-delay: 560ms !important; }
-  /* Nested card cascades inside Log Savings & History views */
-  .view-section.tab-hologram-landing .entry-form-wrap > .liquid-slab:nth-child(2) .silk-prism-layer::after { animation-delay: 120ms !important; }
-  .view-section.tab-hologram-landing .entry-grid-2col > div:nth-child(1) > .liquid-slab:nth-child(1) .silk-prism-layer::after { animation-delay: 240ms !important; }
-  .view-section.tab-hologram-landing .entry-grid-2col > div:nth-child(1) > .liquid-slab:nth-child(2) .silk-prism-layer::after { animation-delay: 360ms !important; }
-  .view-section.tab-hologram-landing .entry-grid-2col > div:nth-child(2) > .liquid-slab:nth-child(1) .silk-prism-layer::after { animation-delay: 300ms !important; }
-  .view-section.tab-hologram-landing .entry-grid-2col > div:nth-child(2) > .liquid-slab:nth-child(2) .silk-prism-layer::after { animation-delay: 420ms !important; }
-  .view-section.tab-hologram-landing #history-records-list > .liquid-slab:nth-child(1) .silk-prism-layer::after { animation-delay: 120ms !important; }
-  .view-section.tab-hologram-landing #history-records-list > .liquid-slab:nth-child(2) .silk-prism-layer::after { animation-delay: 220ms !important; }
-  .view-section.tab-hologram-landing #history-records-list > .liquid-slab:nth-child(3) .silk-prism-layer::after { animation-delay: 320ms !important; }
-  .view-section.tab-hologram-landing #history-records-list > .liquid-slab:nth-child(n+4) .silk-prism-layer::after { animation-delay: 420ms !important; }
-
-  @keyframes silkPrismPass {
-    0%   { transform: translate3d(-32%, -32%, 0); opacity: 0; }
-    8%   { opacity: 0.70; }
-    65%  { opacity: 0.64; }
-    90%  { opacity: 0.25; }
-    100% { transform: translate3d(32%, 32%, 0); opacity: 0; }
-  }
-
-  /* 2. In-Flight Save State (Harmonic Breathing Loop with 1.2s Calm Pause & Invisible Reset - 2x Slower & 30% Softer) */
-  body[data-hologram-active="true"] .liquid-slab .silk-prism-layer::after,
-  .liquid-slab.is-saving .silk-prism-layer::after {
-    opacity: 0.70 !important;
-    animation: silkLoopBreath 4.8s ease-in-out infinite !important;
-  }
-
-  @keyframes silkLoopBreath {
-    0%   { transform: translate3d(-40%, -40%, 0); opacity: 0; }
-    18%  { opacity: 0.70; }
-    55%  { opacity: 0.66; }
-    75%  { transform: translate3d(40%, 40%, 0); opacity: 0; }
-    100% { transform: translate3d(40%, 40%, 0); opacity: 0; }
-  }
-
-  /* 3. Graceful Save Settle (Gentle Silk Dissipate + Emerald Confirmation Bloom) */
-  body[data-hologram-fade="true"] .liquid-slab .silk-prism-layer::after,
-  .liquid-slab.is-settling .silk-prism-layer::after {
-    opacity: 0 !important;
-    transform: translate3d(40%, 40%, 0) scale(1.05) !important;
-    transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1) !important;
-  }
-
+  /* Save Settle Emerald Rim Confirmation */
   body[data-hologram-fade="true"] .liquid-slab::before,
   .liquid-slab.is-settling::before {
     opacity: 1 !important;

@@ -483,38 +483,185 @@ function observeRevealItems() {
 
   
   /* ==========================================================================
-     SILK PRISM SWEEP COMPOSITOR (Injects zero-footprint layers into glass slabs)
+     UNIFIED WORLD-SPACE 3D GLASS FLARE COMPOSITOR
+     Computes exact viewport coordinates for one shared 135deg light wave
+     across all visible tiles, plus rounded-corner bevel intersection arcs
+     so light visibly wraps & bends around every glass slab's 3D corners.
      ========================================================================== */
+  var UNIFIED_FLARE_RAF = 0;
+  var UNIFIED_FLARE_TOKEN = 0;
+  var INV_SQRT2 = 0.7071067811865476;
+
   function ensureSilkPrismLayers() {
     var cards = document.querySelectorAll('.liquid-slab');
     for (var i = 0; i < cards.length; i++) {
       var c = cards[i];
-      var first = c.firstElementChild;
-      if (!first || !first.classList.contains('silk-prism-layer')) {
+      if (!c.querySelector(':scope > .silk-prism-layer')) {
         var layer = document.createElement('div');
         layer.className = 'silk-prism-layer';
         layer.setAttribute('aria-hidden', 'true');
         c.insertBefore(layer, c.firstChild);
       }
+      if (!c.querySelector(':scope > .silk-bevel-rim')) {
+        var rim = document.createElement('div');
+        rim.className = 'silk-bevel-rim';
+        rim.setAttribute('aria-hidden', 'true');
+        c.insertBefore(rim, c.firstChild);
+      }
     }
-    calibrateSilkPrismDurations(document);
   }
 
-  // Normalize silk-prism sweep duration by tile span (W + H) so tall/large cards
-  // (like Simulator) glide at the same visual speed as smaller cards.
-  function calibrateSilkPrismDurations(scopeEl) {
-    var root = scopeEl || document;
-    var cards = root.querySelectorAll('.liquid-slab');
-    var maxMs = 4200;
-    for (var i = 0; i < cards.length; i++) {
-      var rect = cards[i].getBoundingClientRect();
-      if (!rect.width && !rect.height) continue;
-      var span = rect.width + rect.height;
-      var durSec = Math.max(2.6, Math.min(5.2, 1.8 + (span / 620)));
-      cards[i].style.setProperty('--prism-dur', durSec.toFixed(2) + 's');
-      if (durSec * 1000 > maxMs) maxMs = Math.ceil(durSec * 1000);
+  function calibrateSilkPrismDurations() { return 2600; }
+
+  // Compute the two exact points where line x + y = k intersects a rectangle [0..w] x [0..h],
+  // then curve them smoothly inward along the rounded corner arc radius r!
+  function cornerBendPoint(x, y, w, h, rad) {
+    var r = Math.min(rad, w * 0.5, h * 0.5);
+    // Clamp inside corner quadrant arcs so the specular lens hugs the curved 3D glass corner
+    var cx = x < r ? r : (x > w - r ? w - r : x);
+    var cy = y < r ? r : (y > h - r ? h - r : y);
+    if (cx !== x || cy !== y) {
+      var dx = x - cx, dy = y - cy;
+      var dist = Math.hypot(dx, dy);
+      if (dist > 0.001) {
+        return { x: cx + (dx / dist) * r, y: cy + (dy / dist) * r };
+      }
     }
-    return maxMs;
+    return { x: x, y: y };
+  }
+
+  function getLineRectBevelHits(k, w, h, rad) {
+    var pts = [];
+    // Top edge (y = 0)
+    if (k >= 0 && k <= w) pts.push({ x: k, y: 0 });
+    // Left edge (x = 0)
+    if (k > 0 && k <= h) pts.push({ x: 0, y: k });
+    // Right edge (x = w)
+    var yr = k - w;
+    if (yr > 0 && yr <= h) pts.push({ x: w, y: yr });
+    // Bottom edge (y = h)
+    var xb = k - h;
+    if (xb > 0 && xb < w) pts.push({ x: xb, y: h });
+    if (!pts.length) {
+      // Just entering top-left or exiting bottom-right rounded corner
+      if (k < 0) return [ { x: rad * 0.29, y: rad * 0.29 }, { x: -200, y: -200 } ];
+      return [ { x: w - rad * 0.29, y: h - rad * 0.29 }, { x: -200, y: -200 } ];
+    }
+    var p1 = cornerBendPoint(pts[0].x, pts[0].y, w, h, rad);
+    var p2 = pts.length > 1 ? cornerBendPoint(pts[1].x, pts[1].y, w, h, rad) : { x: -200, y: -200 };
+    return [p1, p2];
+  }
+
+  function stopUnifiedGlassFlare() {
+    UNIFIED_FLARE_TOKEN++;
+    if (UNIFIED_FLARE_RAF) {
+      cancelAnimationFrame(UNIFIED_FLARE_RAF);
+      UNIFIED_FLARE_RAF = 0;
+    }
+    document.querySelectorAll('.liquid-slab > .silk-prism-layer, .liquid-slab > .silk-bevel-rim').forEach(function(el) {
+      el.style.setProperty('--flare-op', '0');
+    });
+  }
+
+  function triggerUnifiedGlassFlare(scopeEl, opts) {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    ensureSilkPrismLayers();
+    stopUnifiedGlassFlare();
+    var myToken = UNIFIED_FLARE_TOKEN;
+    var root = scopeEl || document.querySelector('.view-section.active') || document;
+    var loop = Boolean(opts && opts.loop);
+    var slabs = [];
+    root.querySelectorAll('.liquid-slab').forEach(function(card) {
+      if (card.closest('#app-loading-screen')) return;
+      var r = card.getBoundingClientRect();
+      if (r.width < 24 || r.height < 24) return;
+      var cs = window.getComputedStyle(card);
+      var rad = parseFloat(cs.borderTopLeftRadius) || 22;
+      slabs.push({
+        el: card,
+        prism: card.querySelector(':scope > .silk-prism-layer'),
+        rim: card.querySelector(':scope > .silk-bevel-rim'),
+        left: r.left,
+        top: r.top,
+        w: r.width,
+        h: r.height,
+        rad: rad,
+        dMin: (r.left + r.top) * INV_SQRT2,
+        dMax: (r.left + r.width + r.top + r.height) * INV_SQRT2
+      });
+    });
+    if (!slabs.length) return;
+
+    var minD = Infinity, maxD = -Infinity;
+    for (var i = 0; i < slabs.length; i++) {
+      if (slabs[i].dMin < minD) minD = slabs[i].dMin;
+      if (slabs[i].dMax > maxD) maxD = slabs[i].dMax;
+    }
+    var startF = minD - 64;
+    var endF = maxD + 135;
+    var totalDist = Math.max(300, endF - startF);
+    var sweepMs = Math.max(1950, Math.min(2850, 1250 + totalDist * 0.85));
+    var pauseMs = loop ? 950 : 0;
+    var t0 = performance.now();
+
+    function applyFrame(F, globalOp) {
+      for (var i = 0; i < slabs.length; i++) {
+        var s = slabs[i];
+        var dLocal = F - s.dMin;
+        var span = s.dMax - s.dMin;
+        var op = 0;
+        if (dLocal > -190 && dLocal < span + 190) {
+          var enter = Math.max(0, Math.min(1, (dLocal + 190) / 170));
+          var exit = Math.max(0, Math.min(1, (span + 190 - dLocal) / 190));
+          op = Math.min(enter, exit) * globalOp;
+        }
+        var midT = span > 0 ? dLocal / span : 0.5;
+        var bounceOp = (midT > 0.05 && midT < 0.95) ? Math.sin(midT * Math.PI) * op : 0;
+        var hits = getLineRectBevelHits(dLocal / INV_SQRT2, s.w, s.h, s.rad);
+        var vals = [
+          ['--flare-d', dLocal.toFixed(1) + 'px'],
+          ['--flare-op', op.toFixed(3)],
+          ['--bounce-op', bounceOp.toFixed(3)],
+          ['--bounce-x', (s.w - s.rad * 0.25).toFixed(1) + 'px'],
+          ['--bounce-y', (s.h - s.rad * 0.25).toFixed(1) + 'px']
+        ];
+        if (s.prism) {
+          for (var v = 0; v < vals.length; v++) s.prism.style.setProperty(vals[v][0], vals[v][1]);
+        }
+        if (s.rim) {
+          for (var v2 = 0; v2 < vals.length; v2++) s.rim.style.setProperty(vals[v2][0], vals[v2][1]);
+          s.rim.style.setProperty('--arc1-x', hits[0].x.toFixed(1) + 'px');
+          s.rim.style.setProperty('--arc1-y', hits[0].y.toFixed(1) + 'px');
+          s.rim.style.setProperty('--arc2-x', hits[1].x.toFixed(1) + 'px');
+          s.rim.style.setProperty('--arc2-y', hits[1].y.toFixed(1) + 'px');
+        }
+      }
+    }
+
+    function step(now) {
+      if (myToken !== UNIFIED_FLARE_TOKEN) return;
+      var elapsed = now - t0;
+      if (loop && elapsed >= sweepMs + pauseMs) {
+        t0 = now;
+        elapsed = 0;
+      }
+      if (elapsed <= sweepMs) {
+        var u = elapsed / sweepMs;
+        // Responsive start, smooth even glide across all tiles, gentle settle
+        var smooth = 0.38 * u + 0.62 * (1 - (1 - u) * (1 - u));
+        var F = startF + smooth * totalDist;
+        var gOp = u < 0.08 ? (u / 0.08) : (u > 0.86 ? ((1 - u) / 0.14) : 1);
+        applyFrame(F, gOp * 0.92);
+        UNIFIED_FLARE_RAF = requestAnimationFrame(step);
+      } else if (loop) {
+        applyFrame(startF - 300, 0);
+        UNIFIED_FLARE_RAF = requestAnimationFrame(step);
+      } else {
+        applyFrame(endF + 300, 0);
+        UNIFIED_FLARE_RAF = 0;
+      }
+    }
+    UNIFIED_FLARE_RAF = requestAnimationFrame(step);
   }
 
   function switchView(viewId) {
@@ -602,7 +749,11 @@ function observeRevealItems() {
 
       prevView.className = 'view-section active ' + outClass;
       nextView.className = 'view-section active ' + inClass + ' tab-hologram-landing';
-      var maxPrismMs = calibrateSilkPrismDurations(nextView);
+      requestAnimationFrame(function() {
+        if (thisTransitionToken === VIEW_TRANSITION_TOKEN) {
+          triggerUnifiedGlassFlare(nextView);
+        }
+      });
 
       var outgoingDone = false;
       function finishOutgoing() {
@@ -638,7 +789,7 @@ function observeRevealItems() {
       TAB_HOLOGRAM_CLEANUP_TIMER = setTimeout(function() {
         if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
         if (nextView) nextView.classList.remove('tab-hologram-landing');
-      }, Math.max(4800, maxPrismMs + 900));
+      }, 4200);
 
     } else if (nextView) {
       document.querySelectorAll('.view-section').forEach(function(el) {
@@ -646,14 +797,18 @@ function observeRevealItems() {
         Array.from(el.children).forEach(function(c) { c.style.animation = ''; });
       });
       nextView.className = 'view-section active tab-hologram-landing';
-      var directMaxMs = calibrateSilkPrismDurations(nextView);
+      requestAnimationFrame(function() {
+        if (thisTransitionToken === VIEW_TRANSITION_TOKEN) {
+          triggerUnifiedGlassFlare(nextView);
+        }
+      });
       nextView.querySelectorAll('.reveal-item').forEach(function(el) { el.classList.add('is-visible'); });
       IS_VIEW_TRANSITIONING = false;
       observeRevealItems();
       TAB_HOLOGRAM_CLEANUP_TIMER = setTimeout(function() {
         if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
         if (nextView) nextView.classList.remove('tab-hologram-landing');
-      }, Math.max(4800, directMaxMs + 900));
+      }, 4200);
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
