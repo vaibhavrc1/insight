@@ -1315,6 +1315,7 @@ function observeRevealItems() {
     if (oldToken && typeof google !== 'undefined' && google.script && google.script.run) {
       try { google.script.run.logoutVault(oldToken); } catch (e) {}
     }
+    if (window.__resetDashEntrance) window.__resetDashEntrance();
 
     if (typeof closeNoteModal === 'function') closeNoteModal();
     if (typeof closeMonthDetailOverlay === 'function') closeMonthDetailOverlay();
@@ -5598,9 +5599,13 @@ function observeRevealItems() {
         }
         var activeView = document.querySelector('.view-section.active');
         if (activeView) {
-          activeView.classList.add('tab-hologram-landing');
-          requestAnimationFrame(function() { triggerUnifiedGlassFlare(activeView); });
-          setTimeout(function() { activeView.classList.remove('tab-hologram-landing'); }, 3200);
+          if (activeView.id === 'view-dashboard' && window.playDashboardEntrance) {
+            window.playDashboardEntrance(true);
+          } else {
+            activeView.classList.add('tab-hologram-landing');
+            requestAnimationFrame(function() { triggerUnifiedGlassFlare(activeView); });
+            setTimeout(function() { activeView.classList.remove('tab-hologram-landing'); }, 3200);
+          }
         }
       }, waitMs);
     }
@@ -5620,6 +5625,7 @@ function observeRevealItems() {
   }
   function setHeroMode(m) {
     HERO_MODE = m;
+    if (window.__cancelHeroCountUp) window.__cancelHeroCountUp();
     ['net','assets','loans'].forEach(function(k) { var b = document.getElementById('btn-hero-' + k); if (b) b.classList.toggle('active', k === m); });
     repositionSegmentGlider(document.getElementById('btn-hero-' + m), true);
     renderHero();
@@ -5631,7 +5637,7 @@ function observeRevealItems() {
     var val = HERO_MODE === 'net' ? (s.netWorth - ls.debt) : HERO_MODE === 'assets' ? s.netWorth : ls.debt;
     var eye = document.getElementById('hero-eyebrow-text'); if (eye) eye.innerText = lbl;
     var hn = document.getElementById('hero-networth');
-    if (hn) { hn.innerText = formatIndian(val, false); hn.style.color = HERO_MODE === 'loans' ? 'var(--rose-bright)' : '#FFFFFF'; }
+    if (hn) { hn.dataset.targetVal = String(val); hn.innerText = formatIndian(val, false); hn.style.color = HERO_MODE === 'loans' ? 'var(--rose-bright)' : '#FFFFFF'; }
     var sum = Math.max(1, s.netWorth + ls.debt);
     var ba = document.getElementById('hero-bridge-assets'), bl = document.getElementById('hero-bridge-loans');
     if (ba) ba.style.width = ((s.netWorth / sum) * 100) + '%';
@@ -7565,6 +7571,66 @@ function observeRevealItems() {
 
     // Hook tab switches / PIN unlock / modal updates directly into ambient cache refresh
     window.triggerUnifiedGlassFlare = function() { ensureEnvLayers(); CACHE_AT = 0; };
+
+    // V120: First-arrival Dashboard Entrance Choreography + Theme Living Moment
+    var DASH_ENTRANCE_PLAYED = false;
+    var DASH_CLEANUP_TIMER = 0;
+    var HERO_COUNT_TOKEN = 0;
+    window.__resetDashEntrance = function() { DASH_ENTRANCE_PLAYED = false; };
+    window.__cancelHeroCountUp = function() { HERO_COUNT_TOKEN++; };
+    window.__envThemeEntranceMoment = function() {
+      if (THEME === 'firefly') {
+        var f = FIREFLIES[0];
+        f.state = 'glow'; f.timer = 0.25; f.dur = 5.4;
+        f.x = rand(W * 0.24, W * 0.72); f.y = rand(H * 0.22, H * 0.46);
+      } else if (THEME === 'ocean') {
+        var w = WISPS[0];
+        w.state = 'glow'; w.timer = 0.9; w.dur = 8.4;
+        w.x = rand(W * 0.26, W * 0.74); w.y = rand(H * 0.42, H * 0.68);
+      } else if (THEME === 'nightsky') {
+        SKY_EVENT = { kind: 'meteor', t0: performance.now(), dur: 1450, x0: rand(W * 0.14, W * 0.46), y0: rand(H * 0.05, H * 0.18), dx: rand(340, 480), dy: rand(110, 175) };
+      }
+    };
+    window.playDashboardEntrance = function(once) {
+      if (once && DASH_ENTRANCE_PLAYED) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { DASH_ENTRANCE_PLAYED = true; return; }
+      DASH_ENTRANCE_PLAYED = true;
+      var body = document.body;
+      body.classList.remove('dash-entering');
+      if (DASH_CLEANUP_TIMER) clearTimeout(DASH_CLEANUP_TIMER);
+      void body.offsetWidth; // clean restart if replayed
+      body.classList.add('dash-entering');
+      ensureEnvLayers(); CACHE_AT = 0;
+
+      // Smooth quartic roll-up on the Hero Net Worth figure
+      var hn = document.getElementById('hero-networth');
+      if (hn && typeof formatIndian === 'function') {
+        var rawNum = Number(hn.dataset.targetVal || String(hn.innerText || '').replace(/[^0-9.-]/g, ''));
+        if (isFinite(rawNum) && rawNum > 0) {
+          var myTok = ++HERO_COUNT_TOKEN;
+          var t0 = performance.now() + 90;
+          var dur = 820;
+          hn.innerText = formatIndian(0, false);
+          (function tick(now) {
+            if (myTok !== HERO_COUNT_TOKEN) return;
+            var u = Math.max(0, Math.min(1, (now - t0) / dur));
+            var e = 1 - Math.pow(1 - u, 4);
+            hn.innerText = formatIndian(Math.round(rawNum * e), false);
+            if (u < 1) requestAnimationFrame(tick);
+          })(performance.now());
+        }
+      }
+
+      setTimeout(function() { window.__envThemeEntranceMoment(); }, 220);
+      setTimeout(function() {
+        if (typeof syncAllGliders === 'function') syncAllGliders(false);
+        if (typeof syncAllSegmentGliders === 'function') syncAllSegmentGliders(false);
+      }, 640);
+      DASH_CLEANUP_TIMER = setTimeout(function() {
+        body.classList.remove('dash-entering');
+        CACHE_AT = 0;
+      }, 1350);
+    };
 
     ensureEnvLayers();
     requestAnimationFrame(frame);

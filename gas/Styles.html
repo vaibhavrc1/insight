@@ -6835,6 +6835,101 @@
     box-shadow: 0 0 22px -2px var(--th-cta-glow), inset 0 1px 1px rgba(255, 255, 255, 0.26) !important;
   }
 
+  /* ==========================================================================
+     V120 FIRST-ARRIVAL DASHBOARD ENTRANCE CHOREOGRAPHY (GPU-Only, Zero Blur!)
+     - Plays once on initial dashboard arrival after PIN unlock / load
+     - Auto-cleans after 1.35s so zero lingering layers remain during scroll
+     ========================================================================== */
+  @keyframes dashHeaderIn {
+    0% { opacity: 0; transform: translate3d(0, -14px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes dashDockIn {
+    0% { opacity: 0; transform: translate3d(0, 20px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes dashHeroIn {
+    0% { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.985); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes dashCardIn {
+    0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.978); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes dashBarGrow {
+    0% { transform: scaleX(0); }
+    100% { transform: scaleX(1); }
+  }
+  @keyframes dashHeroSheen {
+    0% { opacity: 0; transform: translate3d(-120%, 0, 0) skewX(-22deg); }
+    18% { opacity: 1; }
+    82% { opacity: 1; }
+    100% { opacity: 0; transform: translate3d(240%, 0, 0) skewX(-22deg); }
+  }
+  body.dash-entering .top-header {
+    animation: dashHeaderIn 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  body.dash-entering #mobile-dock {
+    animation: dashDockIn 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both;
+  }
+  body.dash-entering #view-dashboard .hero-bento {
+    animation: dashHeroIn 0.66s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
+    position: relative;
+  }
+  body.dash-entering #view-dashboard .hero-bento::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 46%;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 3;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.06) 38%, rgba(255, 255, 255, 0.13) 50%, rgba(255, 255, 255, 0.05) 62%, transparent 100%);
+    animation: dashHeroSheen 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+  }
+  body.dash-entering[data-env-theme="firefly"] #view-dashboard .hero-bento::before {
+    background: linear-gradient(90deg, transparent 0%, rgba(110, 231, 183, 0.05) 36%, rgba(209, 250, 229, 0.14) 50%, rgba(52, 211, 153, 0.05) 64%, transparent 100%);
+  }
+  body.dash-entering[data-env-theme="ocean"] #view-dashboard .hero-bento::before {
+    background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.06) 36%, rgba(224, 242, 254, 0.15) 50%, rgba(34, 211, 238, 0.05) 64%, transparent 100%);
+  }
+  body.dash-entering[data-env-theme="nightsky"] #view-dashboard .hero-bento::before {
+    background: linear-gradient(90deg, transparent 0%, rgba(129, 140, 248, 0.06) 36%, rgba(224, 231, 255, 0.15) 50%, rgba(96, 165, 250, 0.05) 64%, transparent 100%);
+  }
+  body.dash-entering #view-dashboard .hero-bridge-bar {
+    transform-origin: left center;
+    animation: dashBarGrow 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+  }
+  body.dash-entering #view-dashboard .pillar-grid > .liquid-slab {
+    animation: dashCardIn 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  body.dash-entering #view-dashboard .pillar-grid > .liquid-slab:nth-child(1) { animation-delay: 0.16s; }
+  body.dash-entering #view-dashboard .pillar-grid > .liquid-slab:nth-child(2) { animation-delay: 0.215s; }
+  body.dash-entering #view-dashboard .pillar-grid > .liquid-slab:nth-child(3) { animation-delay: 0.27s; }
+  body.dash-entering #view-dashboard .pillar-grid > .liquid-slab:nth-child(4) { animation-delay: 0.325s; }
+  body.dash-entering #view-dashboard .pillar-grid > .liquid-slab:nth-child(5) { animation-delay: 0.38s; }
+  body.dash-entering #view-dashboard .pillar-bar-fill {
+    transform-origin: left center;
+    animation: dashBarGrow 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+  }
+  body.dash-entering #view-dashboard .bento-two-col > .liquid-slab {
+    animation: dashCardIn 0.64s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  body.dash-entering #view-dashboard .bento-two-col > .liquid-slab:nth-child(1) { animation-delay: 0.32s; }
+  body.dash-entering #view-dashboard .bento-two-col > .liquid-slab:nth-child(2) { animation-delay: 0.41s; }
+  @media (prefers-reduced-motion: reduce) {
+    body.dash-entering .top-header,
+    body.dash-entering #mobile-dock,
+    body.dash-entering #view-dashboard .hero-bento,
+    body.dash-entering #view-dashboard .hero-bento::before,
+    body.dash-entering #view-dashboard .hero-bridge-bar,
+    body.dash-entering #view-dashboard .pillar-grid > .liquid-slab,
+    body.dash-entering #view-dashboard .pillar-bar-fill,
+    body.dash-entering #view-dashboard .bento-two-col > .liquid-slab {
+      animation: none !important;
+    }
+  }
+
   @media (max-width: 768px) {
     #history-records-list .liquid-slab {
       background: linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(14, 22, 36, 0.48) 100%) !important;
