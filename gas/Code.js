@@ -554,7 +554,7 @@ function syncCcBillsSheet_(ss, ccBills) {
       sh.getRange(rr, 1, 1, 6).setBackground(bg).setFontFamily("Google Sans").setFontSize(9).setFontColor("#CBD5E1");
       sh.getRange(rr, 1).setNumberFormat("@").setHorizontalAlignment("center").setFontWeight("bold");
       sh.getRange(rr, 2).setHorizontalAlignment("left");
-      sh.getRange(rr, 3).setNumberFormat('[$\\u20B9]#,##0').setHorizontalAlignment("right").setFontWeight("bold").setFontColor("#38BDF8");
+      sh.getRange(rr, 3).setNumberFormat('[$\u20B9]#,##0').setHorizontalAlignment("right").setFontWeight("bold").setFontColor("#38BDF8");
       sh.getRange(rr, 4).setHorizontalAlignment("center").setFontWeight("bold").setFontColor(rowPaid ? "#34D399" : "#FBBF24");
       sh.getRange(rr, 5).setHorizontalAlignment("center");
       sh.getRange(rr, 6).setNumberFormat("@").setHorizontalAlignment("center").setFontColor("#94A3B8");
