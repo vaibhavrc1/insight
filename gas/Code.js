@@ -1,49 +1,49 @@
 /**
  * ============================================================================
- * WEALTH & SAVINGS PORTFOLIO — MODULAR BACKEND ENGINE (Code.gs) - v104
+ * WEALTH & SAVINGS PORTFOLIO — MODULAR BACKEND ENGINE (Code.gs) - v105
  * ============================================================================
  */
 
 var HISTORICAL_DATA = [
-  ["2023-08-01", 88706.07, 100000, 126383.66, 500000, 151775, 89146, 122011.01, 0, 0, ""],
-  ["2023-09-01", 145986.78, 100000, 126108.66, 500000, 151775, 93146, 115109, 0, 0, ""],
-  ["2023-10-01", 43509.58, 100000, 51468.66, 500000, 151775, 97146, 338723, 0, 0, ""],
-  ["2023-11-01", 48380.82, 100000, 50536.66, 500000, 151775, 101146, 377036, 0, 0, ""],
-  ["2023-12-01", 16092.61, 100000, 25346.66, 500000, 151775, 105146, 565557, 0, 0, ""],
-  ["2024-01-01", 13514.48, 100000, 15625.66, 500000, 151775, 109263, 644337, 0, 0, ""],
-  ["2024-02-01", 25222.48, 105000, 25125.66, 500000, 151775, 113263, 681957, 0, 0, ""],
-  ["2024-03-01", 19708.4, 110000, 25125.66, 500000, 151775, 117151, 721596, 0, 0, ""],
-  ["2024-04-01", 20000.4, 125000, 15104.16, 500000, 151775, 121151, 768421, 0, 0, ""],
-  ["2024-05-01", 20000.35, 140000, 25106.16, 300000, 162551, 125151, 1013533, 0, 0, ""],
-  ["2024-06-01", 20848.95, 175000, 25106.16, 300000, 162551, 129151, 1102875, 0, 0, ""],
-  ["2024-07-01", 15260.86, 210000, 20282.16, 300000, 162551, 133151, 1180849, 0, 0, ""],
-  ["2024-08-01", 21474.65, 235000, 25046.16, 300000, 162551, 137151, 1228214, 0, 0, ""],
-  ["2024-09-01", 26035.45, 265000, 25216.16, 300000, 162551, 141151, 1233079, 0, 0, ""],
-  ["2024-10-01", 26171.14, 270000, 25372.16, 350000, 162551, 145151, 1264324, 0, 0, ""],
-  ["2024-11-01", 24303.45, 285000, 25372.16, 350000, 162551, 149151, 1248580, 0, 0, ""],
-  ["2024-12-01", 29970.45, 333000, 30372.16, 350000, 212551, 153151, 1253692, 0, 0, ""],
-  ["2025-01-01", 30177.45, 375000, 30662.16, 350000, 212551, 163998, 1246548, 0, 0, ""],
-  ["2025-02-01", 29510.15, 390000, 60162.16, 350000, 212551, 168366, 1219961, 0, 0, ""],
-  ["2025-03-01", 31667.21, 405000, 29862.16, 350000, 212551, 168366, 1154493, 0, 0, ""],
-  ["2025-04-01", 29676.42, 420000, 29998.02, 394664, 212551, 168366, 1255575, 0, 0, ""],
-  ["2025-05-01", 143139.91, 355000, 30229.02, 350000, 225275, 177223, 1342645, 0, 0, ""],
-  ["2025-06-01", 82751.42, 365000, 30229.02, 350000, 225275, 185959, 1497866, 0, 0, ""],
-  ["2025-07-01", 31000, 375000, 32439.02, 400000, 225275, 190327, 1604132, 0, 0, ""],
-  ["2025-08-01", 50719.78, 375000, 50439.02, 400000, 225275, 190327, 1786940, 0, 0, ""],
-  ["2025-09-01", 50690.46, 355000, 50439.02, 450000, 225275, 216667, 1802213, 0, 0, ""],
-  ["2025-10-01", 50456.3, 385000, 50714.02, 450000, 225275, 227321, 1881057, 0, 0, ""],
-  ["2025-11-01", 96841.07, 385000, 50714.02, 450000, 225275, 227321, 1947008, 0, 0, ""],
-  ["2025-12-01", 176841.07, 385000, 50714.02, 450000, 225275, 254020, 1947008, 0, 0, "Unstable and simulated with +80,000 in bank because of car purchase"],
-  ["2026-01-01", 49956.66, 390000, 49921.02, 400000, 225275, 264674, 2033146, 46982.15, 34732.18, ""],
-  ["2026-02-01", 50330.6, 360000, 49890.02, 400000, 225275, 275328, 2075089, 65758.65, 50905, ""],
-  ["2026-03-01", 47252.27, 395000, 37542, 450000, 225275, 285982, 2028752, 70351.68, 52313.23, ""],
-  ["2026-04-01", 51647.86, 335000, 49867, 450000, 241270, 296636, 1988202, 108282.94, 73371.26, "US-IRAN War"],
-  ["2026-05-01", 50405.75, 335000, 50123.02, 450000, 241270, 307290, 2205827, 121159, 81767.84, ""],
-  ["2026-06-01", 44662.85, 385000, 48849.02, 500000, 342270, 317813, 2187975, 155690.7, 109931.72, ""],
-  ["2026-07-01", 45496.8, 385000, 47815.02, 200000, 342270, 328467, 2532272, 237251.32, 160449.75, ""],
-  ["2026-08-01", 58634.89, 410000, 50738, 250000, 342270, 339212, 2576318, 241530.56, 155534.25, ""],
-  ["2026-09-01", 47522.73, 410000, 38064.02, 250000, 342270, 374883, 2571728, 248500.8, 170992.08, ""],
-  ["2026-10-01", 50575.73, 410000, 58251.02, 250000, 342270, 374883, 2588095, 283788.7, 194472.19, ""]
+  ["2023-07-01", 88706.07, 100000, 126383.66, 500000, 151775, 89146, 122011.01, 0, 0, ""],
+  ["2023-08-01", 145986.78, 100000, 126108.66, 500000, 151775, 93146, 115109, 0, 0, ""],
+  ["2023-09-01", 43509.58, 100000, 51468.66, 500000, 151775, 97146, 338723, 0, 0, ""],
+  ["2023-10-01", 48380.82, 100000, 50536.66, 500000, 151775, 101146, 377036, 0, 0, ""],
+  ["2023-11-01", 16092.61, 100000, 25346.66, 500000, 151775, 105146, 565557, 0, 0, ""],
+  ["2023-12-01", 13514.48, 100000, 15625.66, 500000, 151775, 109263, 644337, 0, 0, ""],
+  ["2024-01-01", 25222.48, 105000, 25125.66, 500000, 151775, 113263, 681957, 0, 0, ""],
+  ["2024-02-01", 19708.4, 110000, 25125.66, 500000, 151775, 117151, 721596, 0, 0, ""],
+  ["2024-03-01", 20000.4, 125000, 15104.16, 500000, 151775, 121151, 768421, 0, 0, ""],
+  ["2024-04-01", 20000.35, 140000, 25106.16, 300000, 162551, 125151, 1013533, 0, 0, ""],
+  ["2024-05-01", 20848.95, 175000, 25106.16, 300000, 162551, 129151, 1102875, 0, 0, ""],
+  ["2024-06-01", 15260.86, 210000, 20282.16, 300000, 162551, 133151, 1180849, 0, 0, ""],
+  ["2024-07-01", 21474.65, 235000, 25046.16, 300000, 162551, 137151, 1228214, 0, 0, ""],
+  ["2024-08-01", 26035.45, 265000, 25216.16, 300000, 162551, 141151, 1233079, 0, 0, ""],
+  ["2024-09-01", 26171.14, 270000, 25372.16, 350000, 162551, 145151, 1264324, 0, 0, ""],
+  ["2024-10-01", 24303.45, 285000, 25372.16, 350000, 162551, 149151, 1248580, 0, 0, ""],
+  ["2024-11-01", 29970.45, 333000, 30372.16, 350000, 212551, 153151, 1253692, 0, 0, ""],
+  ["2024-12-01", 30177.45, 375000, 30662.16, 350000, 212551, 163998, 1246548, 0, 0, ""],
+  ["2025-01-01", 29510.15, 390000, 60162.16, 350000, 212551, 168366, 1219961, 0, 0, ""],
+  ["2025-02-01", 31667.21, 405000, 29862.16, 350000, 212551, 168366, 1154493, 0, 0, ""],
+  ["2025-03-01", 29676.42, 420000, 29998.02, 394664, 212551, 168366, 1255575, 0, 0, ""],
+  ["2025-04-01", 143139.91, 355000, 30229.02, 350000, 225275, 177223, 1342645, 0, 0, ""],
+  ["2025-05-01", 82751.42, 365000, 30229.02, 350000, 225275, 185959, 1497866, 0, 0, ""],
+  ["2025-06-01", 31000, 375000, 32439.02, 400000, 225275, 190327, 1604132, 0, 0, ""],
+  ["2025-07-01", 50719.78, 375000, 50439.02, 400000, 225275, 190327, 1786940, 0, 0, ""],
+  ["2025-08-01", 50690.46, 355000, 50439.02, 450000, 225275, 216667, 1802213, 0, 0, ""],
+  ["2025-09-01", 50456.3, 385000, 50714.02, 450000, 225275, 227321, 1881057, 0, 0, ""],
+  ["2025-10-01", 96841.07, 385000, 50714.02, 450000, 225275, 227321, 1947008, 0, 0, ""],
+  ["2025-11-01", 176841.07, 385000, 50714.02, 450000, 225275, 254020, 1947008, 0, 0, "Unstable and simulated with +80,000 in bank because of car purchase"],
+  ["2025-12-01", 49956.66, 390000, 49921.02, 400000, 225275, 264674, 2033146, 46982.15, 34732.18, ""],
+  ["2026-01-01", 50330.6, 360000, 49890.02, 400000, 225275, 275328, 2075089, 65758.65, 50905, ""],
+  ["2026-02-01", 47252.27, 395000, 37542, 450000, 225275, 285982, 2028752, 70351.68, 52313.23, ""],
+  ["2026-03-01", 51647.86, 335000, 49867, 450000, 241270, 296636, 1988202, 108282.94, 73371.26, "US-IRAN War"],
+  ["2026-04-01", 50405.75, 335000, 50123.02, 450000, 241270, 307290, 2205827, 121159, 81767.84, ""],
+  ["2026-05-01", 44662.85, 385000, 48849.02, 500000, 342270, 317813, 2187975, 155690.7, 109931.72, ""],
+  ["2026-06-01", 45496.8, 385000, 47815.02, 200000, 342270, 328467, 2532272, 237251.32, 160449.75, ""],
+  ["2026-07-01", 58634.89, 410000, 50738, 250000, 342270, 339212, 2576318, 241530.56, 155534.25, ""],
+  ["2026-08-01", 47522.73, 410000, 38064.02, 250000, 342270, 374883, 2571728, 248500.8, 170992.08, ""],
+  ["2026-09-01", 50575.73, 410000, 58251.02, 250000, 342270, 374883, 2588095, 283788.7, 194472.19, ""]
 ];
 
 /**
@@ -51,6 +51,7 @@ var HISTORICAL_DATA = [
  * Used to compute smooth Base-100 Market Reaction curves without rigid return comparisons.
  */
 var MARKET_BENCHMARKS = {
+  "2023-07": { nifty: 19753, gold: 60839, silver: 75684, repo: 6.50 },
   "2023-08": { nifty: 19254, gold: 59010, silver: 76500, repo: 6.50 },
   "2023-09": { nifty: 19638, gold: 59200, silver: 73800, repo: 6.50 },
   "2023-10": { nifty: 19080, gold: 60910, silver: 72900, repo: 6.50 },
@@ -934,12 +935,232 @@ function updateRecordNote(monthIso, noteText, token) {
   }
 }
 
+/**
+ * Pure calendar arithmetic to shift "YYYY-MM-01" by deltaMonths (zero timezone risk).
+ */
+function shiftIsoMonthByOffset_(isoStr, deltaMonths) {
+  var dp = parseIsoDateParts_(isoStr);
+  if (!dp) throw new Error("Unparseable date: " + isoStr);
+  var total = (dp.year * 12) + (dp.month - 1) + Number(deltaMonths);
+  var ny = Math.floor(total / 12);
+  var nm = (total % 12) + 1;
+  return ny + "-" + (nm < 10 ? "0" : "") + nm + "-01";
+}
+
+function buildShiftPlan_(sheet) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) {
+    throw new Error("Portfolio_Data has no data rows.");
+  }
+  var numRows = lastRow - 1;
+  var dateVals = sheet.getRange(2, 1, numRows, 1).getValues();
+  var plan = [];
+  var seenTargets = {};
+  var sortedAsc = true;
+
+  for (var i = 0; i < dateVals.length; i++) {
+    var raw = dateVals[i][0];
+    if (raw === "" || raw === null || raw === undefined) {
+      throw new Error("Blank date cell at row " + (i + 2) + ". Aborting shift to avoid row misalignment.");
+    }
+    var dp = parseIsoDateParts_(raw);
+    if (!dp) {
+      throw new Error("Invalid date at row " + (i + 2) + ": " + raw);
+    }
+    var newIso = shiftIsoMonthByOffset_(dp.iso, -1);
+    if (seenTargets[newIso]) {
+      throw new Error("Duplicate target date after shifting: " + newIso + " (row " + (i + 2) + "). Aborting.");
+    }
+    seenTargets[newIso] = true;
+    if (plan.length > 0 && dp.iso < plan[plan.length - 1].oldIso) {
+      sortedAsc = false;
+    }
+    plan.push({ row: i + 2, oldIso: dp.iso, newIso: newIso });
+  }
+
+  return {
+    rows: numRows,
+    oldFirst: plan[0].oldIso,
+    oldLast: plan[plan.length - 1].oldIso,
+    newFirst: plan[0].newIso,
+    newLast: plan[plan.length - 1].newIso,
+    sortedAsc: sortedAsc,
+    plan: plan
+  };
+}
+
+/**
+ * READ-ONLY preview of the -1 month Portfolio_Data migration.
+ */
+function previewShiftPortfolioData() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Portfolio_Data");
+  if (!sheet) throw new Error("Sheet 'Portfolio_Data' not found.");
+  var alreadyDone = PropertiesService.getScriptProperties().getProperty("DATE_OFFSET_SHIFT_MINUS1_DONE") === "true";
+  var info = buildShiftPlan_(sheet);
+  var summary = {
+    alreadyDone: alreadyDone,
+    rows: info.rows,
+    oldFirst: info.oldFirst,
+    oldLast: info.oldLast,
+    newFirst: info.newFirst,
+    newLast: info.newLast,
+    sortedAsc: info.sortedAsc,
+    sampleStart: info.plan.slice(0, 3),
+    sampleEnd: info.plan.slice(Math.max(0, info.plan.length - 5))
+  };
+  Logger.log(JSON.stringify(summary, null, 2));
+  return summary;
+}
+
+/**
+ * ONE-TIME SAFE MIGRATION: Shifts every Month date in Portfolio_Data back by 1 month.
+ * - Refuses to run twice (guarded by DATE_OFFSET_SHIFT_MINUS1_DONE Script Property)
+ * - Refuses to run unless the last row is currently 2027-01-01 (so it can never over-shift)
+ * - Refuses to run if any blank/invalid date or target collision is detected
+ * - Copies Portfolio_Data to Portfolio_Data_Backup_PreShift BEFORE changing any cell
+ * - Updates only Column A dates, re-sorts if needed, recalculates MoM formulas, and ensures 2023-07 benchmark exists
+ */
+function shiftPortfolioDataBackOneMonth() {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var props = PropertiesService.getScriptProperties();
+    if (props.getProperty("DATE_OFFSET_SHIFT_MINUS1_DONE") === "true") {
+      var msgDone = "Migration already completed earlier (DATE_OFFSET_SHIFT_MINUS1_DONE=true). No changes made.";
+      Logger.log(msgDone);
+      return { ok: false, skipped: true, message: msgDone };
+    }
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("Portfolio_Data");
+    if (!sheet) throw new Error("Sheet 'Portfolio_Data' not found.");
+
+    var info = buildShiftPlan_(sheet);
+    if (info.oldLast !== "2027-01-01") {
+      throw new Error(
+        "Safety stop: expected last entry to be 2027-01-01, found " + info.oldLast +
+        " (range " + info.oldFirst + " to " + info.oldLast + ", " + info.rows + " rows). No changes made."
+      );
+    }
+
+    // 1. Full backup tab BEFORE touching Portfolio_Data
+    var backupName = "Portfolio_Data_Backup_PreShift";
+    if (!ss.getSheetByName(backupName)) {
+      sheet.copyTo(ss).setName(backupName);
+    }
+
+    // 2. Write shifted Column A dates only
+    var newDateCol = info.plan.map(function(item) { return [item.newIso]; });
+    var colA = sheet.getRange(2, 1, info.rows, 1);
+    colA.setValues(newDateCol);
+    colA.setNumberFormat(DATE_FORMAT).setHorizontalAlignment("center").setFontColor("#CBD5E1");
+
+    if (!info.sortedAsc && sheet.getLastRow() >= 3) {
+      sheet.getRange(2, 1, info.rows, 15).sort({ column: 1, ascending: true });
+    }
+    recalculateAllChangeFormulas(sheet);
+
+    // 3. Ensure Market_Benchmarks includes 2023-07 baseline row
+    try {
+      var bSheet = ss.getSheetByName("Market_Benchmarks") || setupBenchmarksSheet(ss);
+      var bLast = bSheet.getLastRow();
+      var has202307 = false;
+      if (bLast >= 2) {
+        var bKeys = bSheet.getRange(2, 1, bLast - 1, 1).getValues();
+        for (var bi = 0; bi < bKeys.length; bi++) {
+          var mv = bKeys[bi][0];
+          var rk = (mv instanceof Date)
+            ? Utilities.formatDate(mv, Session.getScriptTimeZone(), "yyyy-MM")
+            : String(mv || "").trim().substring(0, 7);
+          if (rk === "2023-07") { has202307 = true; break; }
+        }
+      }
+      if (!has202307 && MARKET_BENCHMARKS["2023-07"]) {
+        var b0 = MARKET_BENCHMARKS["2023-07"];
+        var nr = bSheet.getLastRow() + 1;
+        var ts = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm");
+        bSheet.getRange(nr, 1, 1, 6).setValues([["2023-07", b0.nifty, b0.gold, b0.silver, "Historical Baseline", ts]]);
+        formatBenchmarkRow(bSheet, nr);
+        if (bSheet.getLastRow() >= 3) {
+          bSheet.getRange(2, 1, bSheet.getLastRow() - 1, 6).sort({ column: 1, ascending: true });
+        }
+      }
+    } catch (benchErr) {
+      Logger.log("Notice: 2023-07 benchmark insert: " + benchErr);
+    }
+
+    // 4. Best-effort sync for the shifted latest month (2026-12)
+    try {
+      ensureBenchmarkForMonth(ss, info.newLast.substring(0, 7), false);
+    } catch (syncErr) {
+      Logger.log("Notice: Latest benchmark sync: " + syncErr);
+    }
+
+    props.setProperty("DATE_OFFSET_SHIFT_MINUS1_DONE", "true");
+    SpreadsheetApp.flush();
+
+    var result = {
+      ok: true,
+      shiftedRows: info.rows,
+      oldFirst: info.oldFirst,
+      oldLast: info.oldLast,
+      newFirst: info.newFirst,
+      newLast: info.newLast,
+      backupSheet: backupName
+    };
+    Logger.log("Shift complete: " + JSON.stringify(result));
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function shiftPortfolioDataBackOneMonthMenu() {
+  var ui = SpreadsheetApp.getUi();
+  try {
+    var preview = previewShiftPortfolioData();
+    if (preview.alreadyDone) {
+      ui.alert("Already Completed", "The -1 month shift has already been applied once. No changes were made.", ui.ButtonSet.OK);
+      return;
+    }
+    if (preview.oldLast !== "2027-01-01") {
+      ui.alert(
+        "Safety Stop",
+        "Expected last entry to be 2027-01-01, found " + preview.oldLast +
+        " (range " + preview.oldFirst + " to " + preview.oldLast + ", " + preview.rows + " rows).\n\nNo changes were made.",
+        ui.ButtonSet.OK
+      );
+      return;
+    }
+    var prompt =
+      "Shift " + preview.rows + " rows in Portfolio_Data back by 1 month?\n\n" +
+      "First row: " + preview.oldFirst + " -> " + preview.newFirst + "\n" +
+      "Last row:  " + preview.oldLast + " -> " + preview.newLast + "\n\n" +
+      "A full backup tab ('Portfolio_Data_Backup_PreShift') will be created first.";
+    var btn = ui.alert("Confirm -1 Month Date Shift", prompt, ui.ButtonSet.YES_NO);
+    if (btn !== ui.Button.YES) return;
+
+    var res = shiftPortfolioDataBackOneMonth();
+    ui.alert(
+      "Shift Complete",
+      "Shifted " + res.shiftedRows + " rows.\nNew range: " + res.newFirst + " to " + res.newLast +
+      "\nBackup saved to: " + res.backupSheet,
+      ui.ButtonSet.OK
+    );
+  } catch (err) {
+    ui.alert("Migration Aborted", String(err && err.message ? err.message : err), ui.ButtonSet.OK);
+  }
+}
+
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("Portfolio Web App")
     .addItem("Clean & Format Storage Sheet", "setupStorageSheet")
     .addItem("Sync & Format Market Benchmarks", "setupBenchmarksSheet")
     .addItem("Fetch Latest Market Benchmark Now", "refreshLatestMarketBenchmark")
+    .addSeparator()
+    .addItem("Fix 1-Month Offset (Shift Dates -1 Mo)", "shiftPortfolioDataBackOneMonthMenu")
     .addToUi();
 }
 
