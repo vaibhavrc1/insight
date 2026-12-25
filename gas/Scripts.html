@@ -570,11 +570,15 @@ function observeRevealItems() {
     var myToken = UNIFIED_FLARE_TOKEN;
     var root = scopeEl || document.querySelector('.view-section.active') || document;
     var loop = Boolean(opts && opts.loop);
+    var vw = window.innerWidth || 1280;
+    var vh = window.innerHeight || 800;
     var slabs = [];
     root.querySelectorAll('.liquid-slab').forEach(function(card) {
       if (card.closest('#app-loading-screen')) return;
       var r = card.getBoundingClientRect();
       if (r.width < 24 || r.height < 24) return;
+      // Only animate slabs actually visible inside the current viewport (fixes History speedup!)
+      if (r.bottom < -40 || r.top > vh + 40 || r.right < -40 || r.left > vw + 40) return;
       var cs = window.getComputedStyle(card);
       var rad = parseFloat(cs.borderTopLeftRadius) || 22;
       slabs.push({
@@ -592,15 +596,13 @@ function observeRevealItems() {
     });
     if (!slabs.length) return;
 
-    var minD = Infinity, maxD = -Infinity;
-    for (var i = 0; i < slabs.length; i++) {
-      if (slabs[i].dMin < minD) minD = slabs[i].dMin;
-      if (slabs[i].dMax > maxD) maxD = slabs[i].dMax;
-    }
-    var startF = minD - 180;
-    var endF = maxD + 380;
+    // Fixed viewport-diagonal sweep so EVERY page (Dashboard, Simulator, History, etc.)
+    // sweeps at the exact same duration across the visible screen!
+    var vpDiag = (vw + vh) * INV_SQRT2;
+    var startF = -180;
+    var endF = vpDiag + 180;
     var totalDist = Math.max(300, endF - startF);
-    var sweepMs = Math.max(2050, Math.min(2950, 1250 + totalDist * 0.80));
+    var sweepMs = 2400;
     var pauseMs = loop ? 950 : 0;
     var t0 = performance.now();
 
@@ -610,9 +612,9 @@ function observeRevealItems() {
         var dLocal = F - s.dMin;
         var span = s.dMax - s.dMin;
         var op = 0;
-        if (dLocal > -570 && dLocal < span + 570) {
-          var enter = Math.max(0, Math.min(1, (dLocal + 570) / 480));
-          var exit = Math.max(0, Math.min(1, (span + 570 - dLocal) / 520));
+        if (dLocal > -460 && dLocal < span + 460) {
+          var enter = Math.max(0, Math.min(1, (dLocal + 460) / 380));
+          var exit = Math.max(0, Math.min(1, (span + 460 - dLocal) / 420));
           op = Math.min(enter, exit) * globalOp;
         }
         var midT = span > 0 ? dLocal / span : 0.5;
@@ -5438,9 +5440,16 @@ function observeRevealItems() {
       var waitMs = Math.max(0, (typeof VAULT_UNLOCK_DONE_AT === 'number' ? VAULT_UNLOCK_DONE_AT : 0) - Date.now());
       setTimeout(function() {
         var el = document.getElementById('app-loading-screen');
-        if (!el) return;
-        el.classList.add('fade-out');
-        setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 340);
+        if (el) {
+          el.classList.add('fade-out');
+          setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 340);
+        }
+        var activeView = document.querySelector('.view-section.active');
+        if (activeView) {
+          activeView.classList.add('tab-hologram-landing');
+          requestAnimationFrame(function() { triggerUnifiedGlassFlare(activeView); });
+          setTimeout(function() { activeView.classList.remove('tab-hologram-landing'); }, 3200);
+        }
       }, waitMs);
     }
     if (data.summary && data.summary.avgRecentMonthly) {

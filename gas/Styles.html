@@ -569,17 +569,16 @@
   /* ==========================================================================
      6. SCROLL REVEAL & SPRING ANIMATIONS
      ========================================================================== */
+  /* Initial reveal disabled — unified 3D glass flare handles dashboard entrance after PIN */
   .reveal-item {
-    opacity: 0;
-    transform: translateY(22px) scale(0.985);
-    transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-                transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-    will-change: opacity, transform;
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 
   .reveal-item.is-visible {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 
   .stagger-1 { transition-delay: 40ms; }
