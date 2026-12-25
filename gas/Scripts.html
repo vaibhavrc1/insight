@@ -597,10 +597,10 @@ function observeRevealItems() {
       if (slabs[i].dMin < minD) minD = slabs[i].dMin;
       if (slabs[i].dMax > maxD) maxD = slabs[i].dMax;
     }
-    var startF = minD - 64;
-    var endF = maxD + 135;
+    var startF = minD - 180;
+    var endF = maxD + 380;
     var totalDist = Math.max(300, endF - startF);
-    var sweepMs = Math.max(1950, Math.min(2850, 1250 + totalDist * 0.85));
+    var sweepMs = Math.max(2050, Math.min(2950, 1250 + totalDist * 0.80));
     var pauseMs = loop ? 950 : 0;
     var t0 = performance.now();
 
@@ -610,9 +610,9 @@ function observeRevealItems() {
         var dLocal = F - s.dMin;
         var span = s.dMax - s.dMin;
         var op = 0;
-        if (dLocal > -190 && dLocal < span + 190) {
-          var enter = Math.max(0, Math.min(1, (dLocal + 190) / 170));
-          var exit = Math.max(0, Math.min(1, (span + 190 - dLocal) / 190));
+        if (dLocal > -570 && dLocal < span + 570) {
+          var enter = Math.max(0, Math.min(1, (dLocal + 570) / 480));
+          var exit = Math.max(0, Math.min(1, (span + 570 - dLocal) / 520));
           op = Math.min(enter, exit) * globalOp;
         }
         var midT = span > 0 ? dLocal / span : 0.5;

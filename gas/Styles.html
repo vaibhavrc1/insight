@@ -1073,7 +1073,7 @@
     will-change: opacity;
   }
 
-  /* 1. Soft global face sheen (aligned to exact viewport light plane via --flare-d) */
+  /* 1. Soft global face sheen (3x wider beam aligned to exact viewport light plane via --flare-d) */
   .silk-prism-layer::before {
     content: "";
     position: absolute;
@@ -1082,42 +1082,42 @@
     pointer-events: none !important;
     background-image: linear-gradient(
       135deg,
-      transparent calc(var(--flare-d, -500px) - 210px),
-      rgba(192, 132, 252, 0.045) calc(var(--flare-d, -500px) - 125px),
-      rgba(56, 189, 248, 0.085) calc(var(--flare-d, -500px) - 55px),
-      rgba(255, 255, 255, 0.145) var(--flare-d, -500px),
-      rgba(52, 211, 153, 0.080) calc(var(--flare-d, -500px) + 58px),
-      rgba(251, 191, 36, 0.042) calc(var(--flare-d, -500px) + 128px),
-      transparent calc(var(--flare-d, -500px) + 215px)
+      transparent calc(var(--flare-d, -900px) - 630px),
+      rgba(192, 132, 252, 0.045) calc(var(--flare-d, -900px) - 375px),
+      rgba(56, 189, 248, 0.085) calc(var(--flare-d, -900px) - 165px),
+      rgba(255, 255, 255, 0.145) var(--flare-d, -900px),
+      rgba(52, 211, 153, 0.080) calc(var(--flare-d, -900px) + 174px),
+      rgba(251, 191, 36, 0.042) calc(var(--flare-d, -900px) + 384px),
+      transparent calc(var(--flare-d, -900px) + 645px)
     );
   }
 
-  /* 2. Thick 3D curved inner chamfer / meniscus refraction (slightly offset inward from outer rim) */
+  /* 2. Thick 3D curved inner chamfer / meniscus refraction (3x wider band + deeper chamfer) */
   .silk-prism-layer::after {
     content: "";
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    padding: 11px;
+    padding: 26px;
     pointer-events: none !important;
     background-image:
       /* Opposite-corner subtle internal bounce (total internal reflection) */
       radial-gradient(
-        180px circle at var(--bounce-x, 100%) var(--bounce-y, 100%),
-        rgba(52, 211, 153, calc(var(--bounce-op, 0) * 0.24)) 0%,
-        rgba(56, 189, 248, calc(var(--bounce-op, 0) * 0.12)) 42%,
+        340px circle at var(--bounce-x, 100%) var(--bounce-y, 100%),
+        rgba(52, 211, 153, calc(var(--bounce-op, 0) * 0.22)) 0%,
+        rgba(56, 189, 248, calc(var(--bounce-op, 0) * 0.11)) 42%,
         transparent 75%
       ),
       /* Offset inner chamfer glow */
       linear-gradient(
         135deg,
-        transparent calc(var(--flare-d, -500px) - 108px),
-        rgba(192, 132, 252, 0.16) calc(var(--flare-d, -500px) - 52px),
-        rgba(56, 189, 248, 0.30) calc(var(--flare-d, -500px) - 14px),
-        rgba(255, 255, 255, 0.26) calc(var(--flare-d, -500px) + 6px),
-        rgba(52, 211, 153, 0.22) calc(var(--flare-d, -500px) + 38px),
-        rgba(251, 191, 36, 0.12) calc(var(--flare-d, -500px) + 78px),
-        transparent calc(var(--flare-d, -500px) + 122px)
+        transparent calc(var(--flare-d, -900px) - 324px),
+        rgba(192, 132, 252, 0.16) calc(var(--flare-d, -900px) - 156px),
+        rgba(56, 189, 248, 0.30) calc(var(--flare-d, -900px) - 42px),
+        rgba(255, 255, 255, 0.26) calc(var(--flare-d, -900px) + 18px),
+        rgba(52, 211, 153, 0.22) calc(var(--flare-d, -900px) + 114px),
+        rgba(251, 191, 36, 0.12) calc(var(--flare-d, -900px) + 234px),
+        transparent calc(var(--flare-d, -900px) + 366px)
       );
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
@@ -1125,13 +1125,13 @@
     mask-composite: exclude;
   }
 
-  /* 3. Crisp 2px outer rounded bevel rim — bends tightly around every curved corner! */
+  /* 3. Thicker 3D outer rounded bevel rim — 3x wider corner lenses & rim sweep */
   .liquid-slab > .silk-bevel-rim,
   .silk-bevel-rim {
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    padding: 1.8px;
+    padding: 3.2px;
     pointer-events: none !important;
     z-index: 6;
     opacity: var(--flare-op, 0);
@@ -1139,36 +1139,36 @@
     background-image:
       /* Leading rounded-corner specular crescent lens (follows exact perimeter entry point) */
       radial-gradient(
-        96px circle at var(--arc1-x, -200px) var(--arc1-y, -200px),
-        rgba(255, 255, 255, 0.92) 0%,
-        rgba(186, 230, 253, 0.62) 28%,
+        288px circle at var(--arc1-x, -400px) var(--arc1-y, -400px),
+        rgba(255, 255, 255, 0.90) 0%,
+        rgba(186, 230, 253, 0.60) 28%,
         rgba(56, 189, 248, 0.26) 56%,
         transparent 78%
       ),
       /* Secondary refracted corner crescent (bends around opposite/trailing arc) */
       radial-gradient(
-        104px circle at var(--arc2-x, -200px) var(--arc2-y, -200px),
-        rgba(255, 255, 255, 0.72) 0%,
-        rgba(110, 231, 183, 0.45) 32%,
+        312px circle at var(--arc2-x, -400px) var(--arc2-y, -400px),
+        rgba(255, 255, 255, 0.70) 0%,
+        rgba(110, 231, 183, 0.44) 32%,
         rgba(192, 132, 252, 0.20) 58%,
         transparent 80%
       ),
       /* Continuous world-space Fresnel bevel highlight tracing top/left -> right/bottom edges */
       linear-gradient(
         135deg,
-        transparent calc(var(--flare-d, -500px) - 130px),
-        rgba(192, 132, 252, 0.42) calc(var(--flare-d, -500px) - 66px),
-        rgba(56, 189, 248, 0.74) calc(var(--flare-d, -500px) - 24px),
-        rgba(255, 255, 255, 0.95) var(--flare-d, -500px),
-        rgba(52, 211, 153, 0.68) calc(var(--flare-d, -500px) + 26px),
-        rgba(251, 191, 36, 0.34) calc(var(--flare-d, -500px) + 68px),
-        transparent calc(var(--flare-d, -500px) + 132px)
+        transparent calc(var(--flare-d, -900px) - 390px),
+        rgba(192, 132, 252, 0.40) calc(var(--flare-d, -900px) - 198px),
+        rgba(56, 189, 248, 0.72) calc(var(--flare-d, -900px) - 72px),
+        rgba(255, 255, 255, 0.92) var(--flare-d, -900px),
+        rgba(52, 211, 153, 0.66) calc(var(--flare-d, -900px) + 78px),
+        rgba(251, 191, 36, 0.34) calc(var(--flare-d, -900px) + 204px),
+        transparent calc(var(--flare-d, -900px) + 396px)
       ),
       /* Whisper-soft opposite-corner internal rim exit bounce */
       radial-gradient(
-        110px circle at var(--bounce-x, 100%) var(--bounce-y, 100%),
-        rgba(167, 243, 208, calc(var(--bounce-op, 0) * 0.52)) 0%,
-        rgba(56, 189, 248, calc(var(--bounce-op, 0) * 0.22)) 48%,
+        260px circle at var(--bounce-x, 100%) var(--bounce-y, 100%),
+        rgba(167, 243, 208, calc(var(--bounce-op, 0) * 0.48)) 0%,
+        rgba(56, 189, 248, calc(var(--bounce-op, 0) * 0.20)) 48%,
         transparent 80%
       );
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
