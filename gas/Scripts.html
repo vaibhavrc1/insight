@@ -6808,8 +6808,14 @@ function observeRevealItems() {
     var el = document.getElementById('entry-loans-list'); if (!el) return;
     var selYm = document.getElementById('form-month') ? document.getElementById('form-month').value : '';
     var savedCc = (APP_STATE && APP_STATE.ccBills && selYm) ? APP_STATE.ccBills[selYm] : null;
+    var hasSavedRecord = Boolean(APP_STATE && APP_STATE.records && selYm && APP_STATE.records.some(function(r) {
+      return r.monthIso && r.monthIso.substring(0, 7) === selYm;
+    }));
     var initCcVal = (savedCc && Number(savedCc.amount) > 0) ? String(Math.round(Number(savedCc.amount))) : '';
     var wasDed = (savedCc && savedCc.paid === false && initCcVal) ? '1' : '0';
+    // Default to "Not Paid" on fresh months; keep "Already Paid" selected only when reopening a saved entry to avoid double-deduction
+    var ccDefaultPaid = Boolean(savedCc && Number(savedCc.amount) > 0);
+    var loanDefaultPaid = hasSavedRecord;
     el.innerHTML = LOANS.map(function(l) {
       if (l.type === 'credit_card') {
         var acct = l.fundedFrom === 'sbi_sav' ? 'SBI' : 'HDFC';
@@ -6825,10 +6831,10 @@ function observeRevealItems() {
             '</div>' +
           '</div>' +
           '<div class="entry-liability-bottom">' +
-            '<input type="hidden" id="cc-paid-state" value="1">' +
+            '<input type="hidden" id="cc-paid-state" value="' + (ccDefaultPaid ? '1' : '0') + '">' +
             '<div class="pay-choice-group" role="group" aria-label="Credit card payment status">' +
-              '<button type="button" id="btn-cc-paid-yes" class="pay-choice-btn is-paid active" aria-pressed="true" onclick="setCcPaidState(true)">Already Paid</button>' +
-              '<button type="button" id="btn-cc-paid-no" class="pay-choice-btn is-unpaid" aria-pressed="false" onclick="setCcPaidState(false)">Not Paid</button>' +
+              '<button type="button" id="btn-cc-paid-yes" class="pay-choice-btn is-paid' + (ccDefaultPaid ? ' active' : '') + '" aria-pressed="' + (ccDefaultPaid ? 'true' : 'false') + '" onclick="setCcPaidState(true)">Already Paid</button>' +
+              '<button type="button" id="btn-cc-paid-no" class="pay-choice-btn is-unpaid' + (!ccDefaultPaid ? ' active' : '') + '" aria-pressed="' + (!ccDefaultPaid ? 'true' : 'false') + '" onclick="setCcPaidState(false)">Not Paid</button>' +
             '</div>' +
             '<span class="entry-liability-meta" id="cc-bill-hint"></span>' +
           '</div>' +
@@ -6850,10 +6856,10 @@ function observeRevealItems() {
           '</div>' +
         '</div>' +
         '<div class="entry-liability-bottom">' +
-          '<input type="hidden" class="loan-paid-state" data-loan-id="' + l.id + '" value="1">' +
+          '<input type="hidden" class="loan-paid-state" data-loan-id="' + l.id + '" value="' + (loanDefaultPaid ? '1' : '0') + '">' +
           '<div class="pay-choice-group" data-loan-id="' + l.id + '" role="group" aria-label="EMI payment status">' +
-            '<button type="button" class="pay-choice-btn is-paid active" aria-pressed="true" onclick="setLoanPaidState(\'' + l.id + '\', true)">Already Paid</button>' +
-            '<button type="button" class="pay-choice-btn is-unpaid" aria-pressed="false" onclick="setLoanPaidState(\'' + l.id + '\', false)">Not Paid</button>' +
+            '<button type="button" class="pay-choice-btn is-paid' + (loanDefaultPaid ? ' active' : '') + '" aria-pressed="' + (loanDefaultPaid ? 'true' : 'false') + '" onclick="setLoanPaidState(\'' + l.id + '\', true)">Already Paid</button>' +
+            '<button type="button" class="pay-choice-btn is-unpaid' + (!loanDefaultPaid ? ' active' : '') + '" aria-pressed="' + (!loanDefaultPaid ? 'true' : 'false') + '" onclick="setLoanPaidState(\'' + l.id + '\', false)">Not Paid</button>' +
           '</div>' +
           '<span class="entry-liability-meta loan-pay-hint" data-loan-id="' + l.id + '"></span>' +
         '</div>' +
