@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * WEALTH & SAVINGS PORTFOLIO — MODULAR BACKEND ENGINE (Code.gs) - v103
+ * WEALTH & SAVINGS PORTFOLIO — MODULAR BACKEND ENGINE (Code.gs) - v104
  * ============================================================================
  */
 
@@ -312,7 +312,7 @@ function doGet(e) {
   return template.evaluate()
     .setTitle("Insight — Personal Wealth & Portfolio Analytics")
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
-    .addMetaTag("viewport", "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover");
+    .addMetaTag("viewport", "width=device-width, initial-scale=1.0, viewport-fit=cover");
 }
 
 /**

@@ -3198,25 +3198,21 @@ function observeRevealItems() {
   }
 
   function initFormDefaults(data) {
-    if (!data || !data.latest) return;
-    var lat = data.latest;
-    var nextYm = '';
-    if (lat.monthIso) {
-      var parts = lat.monthIso.substring(0, 7).split('-');
-      var y = parseInt(parts[0], 10);
-      var m = parseInt(parts[1], 10);
-      m++;
-      if (m > 12) {
-        m = 1;
-        y++;
-      }
-      nextYm = y + '-' + (m < 10 ? '0' : '') + m;
-    } else {
-      var now = new Date();
-      nextYm = now.getFullYear() + '-' + ((now.getMonth() + 1 < 10 ? '0' : '') + (now.getMonth() + 1));
+    if (!data) return;
+    var now = new Date();
+    var currentYm = now.getFullYear() + '-' + ((now.getMonth() + 1 < 10 ? '0' : '') + (now.getMonth() + 1));
+    setFormMonthValue(currentYm);
+
+    var existing = (data.records || []).find(function(r) {
+      return r.monthIso && r.monthIso.substring(0, 7) === currentYm;
+    });
+    if (existing) {
+      fillFormInputs(existing);
+    } else if (data.latest) {
+      fillFormInputs(data.latest);
+      var inNotes = document.getElementById('in-notes');
+      if (inNotes) inNotes.value = '';
     }
-    setFormMonthValue(nextYm);
-    fillFormInputs(lat);
     recalcFormLive();
   }
 
@@ -3251,12 +3247,14 @@ function observeRevealItems() {
 
   function resetFormToDefaults() {
     if (!confirmDiscardFormChanges()) return;
-    if (APP_STATE && APP_STATE.latest) {
-      fillFormInputs(APP_STATE.latest);
+    var sel = document.getElementById('form-month') ? document.getElementById('form-month').value : '';
+    var prior = getPriorRecordForMonth(sel ? (sel + '-01') : '');
+    if (prior) {
+      fillFormInputs(prior);
       document.getElementById('in-notes').value = '';
       FORM_DIRTY = false;
       recalcFormLive();
-      showToast('Reset to previous month balances');
+      showToast('Reset to ' + formatMonthLabel(prior.monthIso) + ' balances');
     }
   }
 
