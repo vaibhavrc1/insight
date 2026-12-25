@@ -6618,14 +6618,221 @@
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
   }
 
-  /* Subtle live emitter reaction on small UI glass controls */
-  .brand-orb, .nav-well, .segment-well, .glow-badge, .pillar-icon,
-  .btn-emissive, .btn-subtle, .roller-trigger, .btn-theme-header,
-  .btn-lock-vault-header, .sync-pill, .liquid-table-wrap table tbody tr td {
+  /* Subtle live emitter reaction on small UI glass controls (preserves theme base shadow!) */
+  .brand-orb, .glow-badge, .pillar-icon, .liquid-table-wrap table tbody tr td {
     box-shadow:
-      0 0 calc(var(--en-op, 0) * 16px) var(--en-glow, rgba(251, 191, 36, 0.34)),
-      inset 0 1px 0 rgba(255, 255, 255, calc(0.16 + var(--en-op, 0) * 0.40)),
-      inset 0 0 calc(var(--en-op, 0) * 12px) var(--en-in, rgba(253, 224, 71, 0.20)) !important;
+      0 0 calc(var(--en-op, 0) * 14px) var(--en-glow, rgba(251, 191, 36, 0.28)),
+      inset 0 1px 0 rgba(255, 255, 255, calc(0.14 + var(--en-op, 0) * 0.34)),
+      inset 0 0 calc(var(--en-op, 0) * 10px) var(--en-in, rgba(253, 224, 71, 0.16)) !important;
+  }
+
+  /* ==========================================================================
+     V118 THEME-MATCHED TAB SLIDERS, RANGE SLIDERS & GLASS BUTTONS
+     - Exact same smoked optical glass transparency as tiles (~44-60% + blur)
+     - Every glider pill, slider track/thumb & button follows active theme palette
+     ========================================================================== */
+  body[data-env-theme="firefly"] {
+    --th-well-bg: linear-gradient(160deg, rgba(16, 22, 26, 0.46) 0%, rgba(10, 15, 20, 0.54) 48%, rgba(6, 10, 15, 0.60) 100%);
+    --th-well-blur: blur(11px) saturate(132%) brightness(1.02);
+    --th-glass-border: rgba(255, 255, 255, 0.11);
+    --th-glass-top: rgba(255, 255, 255, 0.22);
+    --th-glider-bg: linear-gradient(180deg, rgba(254, 249, 195, 0.16) 0%, rgba(255, 255, 255, 0.03) 44%, transparent 48%), linear-gradient(135deg, rgba(251, 191, 36, 0.24) 0%, rgba(132, 204, 22, 0.16) 100%);
+    --th-glider-border: rgba(253, 224, 71, 0.42);
+    --th-glider-top: rgba(254, 249, 195, 0.56);
+    --th-glider-shadow: 0 4px 16px -3px rgba(0, 0, 0, 0.56), 0 0 14px -2px rgba(251, 191, 36, 0.24);
+    --th-cta-bg: linear-gradient(180deg, rgba(254, 249, 195, 0.20) 0%, rgba(255, 255, 255, 0.04) 42%, transparent 45%), linear-gradient(135deg, rgba(217, 119, 6, 0.42) 0%, rgba(101, 163, 13, 0.36) 60%, rgba(16, 185, 129, 0.34) 100%), rgba(12, 18, 20, 0.42);
+    --th-cta-hover: linear-gradient(180deg, rgba(254, 249, 195, 0.26) 0%, rgba(255, 255, 255, 0.06) 42%, transparent 45%), linear-gradient(135deg, rgba(245, 158, 11, 0.54) 0%, rgba(132, 204, 22, 0.44) 60%, rgba(16, 185, 129, 0.44) 100%), rgba(12, 18, 20, 0.46);
+    --th-cta-border: rgba(253, 224, 71, 0.46);
+    --th-cta-glow: rgba(251, 191, 36, 0.34);
+    --th-btn-bg: linear-gradient(160deg, rgba(16, 22, 26, 0.46) 0%, rgba(10, 15, 20, 0.54) 55%, rgba(6, 10, 15, 0.58) 100%);
+    --th-btn-hover: linear-gradient(160deg, rgba(251, 191, 36, 0.16) 0%, rgba(132, 204, 22, 0.10) 100%), rgba(14, 22, 24, 0.56);
+    --th-accent: #FDE68A;
+    --th-accent-glow: rgba(251, 191, 36, 0.55);
+    --th-slider-track: linear-gradient(90deg, rgba(253, 224, 71, 0.38) 0%, rgba(163, 230, 53, 0.28) 55%, rgba(52, 211, 153, 0.30) 100%), rgba(10, 15, 20, 0.48);
+  }
+  body[data-env-theme="ocean"] {
+    --th-well-bg: linear-gradient(160deg, rgba(10, 26, 40, 0.44) 0%, rgba(6, 18, 30, 0.52) 48%, rgba(4, 12, 22, 0.58) 100%);
+    --th-well-blur: blur(12px) saturate(138%) brightness(1.02);
+    --th-glass-border: rgba(165, 243, 252, 0.14);
+    --th-glass-top: rgba(224, 242, 254, 0.24);
+    --th-glider-bg: linear-gradient(180deg, rgba(224, 242, 254, 0.18) 0%, rgba(255, 255, 255, 0.03) 44%, transparent 48%), linear-gradient(135deg, rgba(34, 211, 238, 0.24) 0%, rgba(99, 102, 241, 0.18) 100%);
+    --th-glider-border: rgba(103, 232, 249, 0.44);
+    --th-glider-top: rgba(224, 242, 254, 0.58);
+    --th-glider-shadow: 0 4px 16px -3px rgba(0, 0, 0, 0.54), 0 0 14px -2px rgba(34, 211, 238, 0.28);
+    --th-cta-bg: linear-gradient(180deg, rgba(224, 242, 254, 0.22) 0%, rgba(255, 255, 255, 0.04) 42%, transparent 45%), linear-gradient(135deg, rgba(6, 182, 212, 0.42) 0%, rgba(14, 165, 233, 0.36) 55%, rgba(99, 102, 241, 0.34) 100%), rgba(6, 18, 30, 0.42);
+    --th-cta-hover: linear-gradient(180deg, rgba(224, 242, 254, 0.28) 0%, rgba(255, 255, 255, 0.06) 42%, transparent 45%), linear-gradient(135deg, rgba(34, 211, 238, 0.54) 0%, rgba(56, 189, 248, 0.44) 55%, rgba(129, 140, 248, 0.42) 100%), rgba(6, 18, 30, 0.46);
+    --th-cta-border: rgba(103, 232, 249, 0.48);
+    --th-cta-glow: rgba(34, 211, 238, 0.36);
+    --th-btn-bg: linear-gradient(160deg, rgba(10, 26, 40, 0.44) 0%, rgba(6, 18, 30, 0.52) 55%, rgba(4, 12, 22, 0.56) 100%);
+    --th-btn-hover: linear-gradient(160deg, rgba(34, 211, 238, 0.18) 0%, rgba(99, 102, 241, 0.12) 100%), rgba(8, 22, 36, 0.56);
+    --th-accent: #67E8F9;
+    --th-accent-glow: rgba(34, 211, 238, 0.60);
+    --th-slider-track: linear-gradient(90deg, rgba(103, 232, 249, 0.40) 0%, rgba(56, 189, 248, 0.30) 52%, rgba(129, 140, 248, 0.32) 100%), rgba(6, 18, 30, 0.48);
+  }
+  body[data-env-theme="nightsky"] {
+    --th-well-bg: linear-gradient(160deg, rgba(14, 20, 34, 0.46) 0%, rgba(9, 14, 26, 0.54) 48%, rgba(5, 9, 18, 0.60) 100%);
+    --th-well-blur: blur(11px) saturate(128%) brightness(1.02);
+    --th-glass-border: rgba(203, 225, 255, 0.13);
+    --th-glass-top: rgba(235, 245, 255, 0.23);
+    --th-glider-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.03) 44%, transparent 48%), linear-gradient(135deg, rgba(186, 230, 253, 0.20) 0%, rgba(96, 165, 250, 0.16) 100%);
+    --th-glider-border: rgba(224, 242, 254, 0.42);
+    --th-glider-top: rgba(255, 255, 255, 0.58);
+    --th-glider-shadow: 0 4px 16px -3px rgba(0, 0, 0, 0.56), 0 0 14px -2px rgba(147, 197, 253, 0.24);
+    --th-cta-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.04) 42%, transparent 45%), linear-gradient(135deg, rgba(148, 163, 184, 0.34) 0%, rgba(96, 165, 250, 0.34) 60%, rgba(253, 230, 138, 0.20) 100%), rgba(9, 14, 26, 0.42);
+    --th-cta-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.06) 42%, transparent 45%), linear-gradient(135deg, rgba(186, 230, 253, 0.42) 0%, rgba(96, 165, 250, 0.44) 60%, rgba(253, 230, 138, 0.28) 100%), rgba(9, 14, 26, 0.46);
+    --th-cta-border: rgba(224, 242, 254, 0.46);
+    --th-cta-glow: rgba(147, 197, 253, 0.32);
+    --th-btn-bg: linear-gradient(160deg, rgba(14, 20, 34, 0.46) 0%, rgba(9, 14, 26, 0.54) 55%, rgba(5, 9, 18, 0.58) 100%);
+    --th-btn-hover: linear-gradient(160deg, rgba(186, 230, 253, 0.16) 0%, rgba(96, 165, 250, 0.10) 100%), rgba(12, 18, 32, 0.56);
+    --th-accent: #E0F2FE;
+    --th-accent-glow: rgba(147, 197, 253, 0.56);
+    --th-slider-track: linear-gradient(90deg, rgba(224, 242, 254, 0.38) 0%, rgba(147, 197, 253, 0.30) 55%, rgba(253, 230, 138, 0.24) 100%), rgba(9, 14, 26, 0.48);
+  }
+
+  /* 1. Tab Slider Wells, Mobile Dock, Segmented Controls & Range Slider Cards -> Exact Tile Transparency */
+  .nav-well,
+  .mobile-dock,
+  .segment-well,
+  .slider-group {
+    background: var(--th-well-bg) !important;
+    backdrop-filter: var(--th-well-blur) !important;
+    -webkit-backdrop-filter: var(--th-well-blur) !important;
+    border: 1px solid var(--th-glass-border) !important;
+    border-top-color: var(--th-glass-top) !important;
+    box-shadow:
+      0 12px 30px -10px rgba(0, 0, 0, 0.56),
+      0 0 calc(var(--en-op, 0) * 14px) var(--en-glow, rgba(251, 191, 36, 0.24)),
+      inset 0 1px 0 rgba(255, 255, 255, calc(0.12 + var(--en-op, 0) * 0.24)) !important;
+  }
+
+  /* 2. Active Glider Pills (Desktop Nav, Mobile Dock, Chart/Hero Segmented Tabs) */
+  .nav-glider-pill,
+  .dock-glider-pill,
+  .segment-glider-pill {
+    background: var(--th-glider-bg) !important;
+    backdrop-filter: blur(8px) saturate(135%) !important;
+    -webkit-backdrop-filter: blur(8px) saturate(135%) !important;
+    border: 1px solid var(--th-glider-border) !important;
+    border-top-color: var(--th-glider-top) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.12) !important;
+    box-shadow: var(--th-glider-shadow), inset 0 1px 0.5px rgba(255, 255, 255, 0.34), inset 0 -1px 1px rgba(0, 0, 0, 0.28) !important;
+  }
+
+  /* 3. Range Sliders (Simulator & Goals) -> Translucent Smoked Track + Theme Mercury Thumb */
+  input[type="range"].liquid-slider {
+    background: var(--th-slider-track) !important;
+    border: 1px solid var(--th-glass-border) !important;
+    box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.55), 0 0 10px -2px var(--th-accent-glow) !important;
+  }
+  input[type="range"].liquid-slider::-webkit-slider-thumb {
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.72), 0 0 14px var(--th-accent-glow), inset 0 1.5px 2px rgba(255, 255, 255, 0.95), inset 0 -2px 3px rgba(0, 0, 0, 0.45) !important;
+  }
+  input[type="range"].liquid-slider::-webkit-slider-thumb:hover {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.80), 0 0 20px var(--th-accent-glow), 0 0 8px rgba(255, 255, 255, 0.75), inset 0 1.5px 2px #FFFFFF !important;
+  }
+  input[type="range"].liquid-slider::-moz-range-thumb {
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.72), 0 0 14px var(--th-accent-glow), inset 0 1.5px 2px rgba(255, 255, 255, 0.95), inset 0 -2px 3px rgba(0, 0, 0, 0.45) !important;
+  }
+  .slider-readout { color: var(--th-accent) !important; }
+
+  /* 4. Primary Theme-Matched CTAs & Selected Month Button */
+  .btn-emissive,
+  .popover-month-btn.selected {
+    background: var(--th-cta-bg) !important;
+    backdrop-filter: var(--th-well-blur) !important;
+    -webkit-backdrop-filter: var(--th-well-blur) !important;
+    border: 1px solid var(--th-cta-border) !important;
+    border-top-color: var(--th-glider-top) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.14) !important;
+    box-shadow:
+      0 6px 18px -4px var(--th-cta-glow),
+      0 0 calc(var(--en-op, 0) * 14px) var(--en-glow, rgba(251, 191, 36, 0.28)),
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.42),
+      inset 0 -1px 2px rgba(0, 0, 0, 0.22) !important;
+  }
+  .btn-emissive:hover,
+  .popover-month-btn.selected:hover {
+    background: var(--th-cta-hover) !important;
+    box-shadow: 0 8px 22px -3px var(--th-cta-glow), inset 0 1px 0.5px rgba(255, 255, 255, 0.56) !important;
+  }
+
+  /* 5. Secondary & Utility Glass Buttons (Exact Smoked Tile Transparency + Theme Hover/Active!) */
+  .btn-subtle,
+  .btn-compact:not(.rose):not(.cyan),
+  .roller-trigger,
+  .month-trigger-btn,
+  .month-step-btn,
+  .btn-chart-expand,
+  .btn-reset-zoom,
+  .btn-fullview-rotate,
+  .btn-theme-header,
+  .btn-lock-vault-header,
+  .sync-pill,
+  .pin-key {
+    background: var(--th-btn-bg) !important;
+    backdrop-filter: var(--th-well-blur) !important;
+    -webkit-backdrop-filter: var(--th-well-blur) !important;
+    border: 1px solid var(--th-glass-border) !important;
+    border-top-color: var(--th-glass-top) !important;
+    box-shadow:
+      0 4px 12px -4px rgba(0, 0, 0, 0.44),
+      0 0 calc(var(--en-op, 0) * 12px) var(--en-glow, rgba(251, 191, 36, 0.22)),
+      inset 0 1px 0 rgba(255, 255, 255, calc(0.13 + var(--en-op, 0) * 0.26)) !important;
+  }
+  .btn-subtle:hover,
+  .btn-compact:not(.rose):not(.cyan):hover,
+  .roller-trigger:hover,
+  .roller-trigger.open,
+  .roller-trigger.avg-active,
+  .month-trigger-btn:hover,
+  .month-trigger-btn.active,
+  .month-step-btn:hover,
+  .btn-chart-expand:hover,
+  .btn-reset-zoom:hover,
+  .btn-fullview-rotate:hover,
+  .btn-fullview-rotate.active,
+  .btn-theme-header:hover,
+  .btn-lock-vault-header:hover,
+  .sync-pill:hover,
+  .pin-key:hover {
+    background: var(--th-btn-hover) !important;
+    border-color: var(--th-glider-border) !important;
+    border-top-color: var(--th-glider-top) !important;
+    box-shadow: var(--th-glider-shadow), inset 0 1px 0.5px rgba(255, 255, 255, 0.30) !important;
+    color: #FFFFFF !important;
+  }
+  .btn-compact.cyan {
+    background: var(--th-glider-bg) !important;
+    backdrop-filter: var(--th-well-blur) !important;
+    -webkit-backdrop-filter: var(--th-well-blur) !important;
+    border: 1px solid var(--th-glider-border) !important;
+    border-top-color: var(--th-glider-top) !important;
+    color: var(--th-accent) !important;
+    box-shadow: var(--th-glider-shadow), inset 0 1px 0.5px rgba(255, 255, 255, 0.28) !important;
+  }
+  .btn-compact.cyan:hover {
+    background: var(--th-cta-bg) !important;
+    color: #FFFFFF !important;
+  }
+  .roller-trigger .rt-v,
+  .roller-trigger.avg-active .rt-v { color: var(--th-accent) !important; }
+  .pin-key:active {
+    background: var(--th-glider-bg) !important;
+    border-color: var(--th-glider-border) !important;
+    box-shadow: 0 2px 10px var(--th-cta-glow) !important;
+  }
+  .env-theme-popover {
+    background: var(--th-well-bg) !important;
+    border-color: var(--th-glass-border) !important;
+    border-top-color: var(--th-glass-top) !important;
+  }
+  .env-theme-popover .etp-option.active {
+    background: var(--th-glider-bg) !important;
+    border-color: var(--th-glider-border) !important;
+  }
+  .pin-vault-orb {
+    border-color: var(--th-glider-border) !important;
+    box-shadow: 0 0 22px -2px var(--th-cta-glow), inset 0 1px 1px rgba(255, 255, 255, 0.26) !important;
   }
 
   @media (max-width: 768px) {
