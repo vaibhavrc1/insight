@@ -6808,14 +6808,12 @@ function observeRevealItems() {
     var el = document.getElementById('entry-loans-list'); if (!el) return;
     var selYm = document.getElementById('form-month') ? document.getElementById('form-month').value : '';
     var savedCc = (APP_STATE && APP_STATE.ccBills && selYm) ? APP_STATE.ccBills[selYm] : null;
-    var hasSavedRecord = Boolean(APP_STATE && APP_STATE.records && selYm && APP_STATE.records.some(function(r) {
-      return r.monthIso && r.monthIso.substring(0, 7) === selYm;
-    }));
     var initCcVal = (savedCc && Number(savedCc.amount) > 0) ? String(Math.round(Number(savedCc.amount))) : '';
     var wasDed = (savedCc && savedCc.paid === false && initCcVal) ? '1' : '0';
-    // Default to "Not Paid" on fresh months; keep "Already Paid" selected only when reopening a saved entry to avoid double-deduction
+    // Credit Card defaults to "Not Paid" on fresh months (and "Already Paid" when reopening a saved bill to avoid double-deduction).
+    // Car Loan / term loans always default to "Already Paid" (EMI auto-debits) so bank balances aren't accidentally double-deducted.
     var ccDefaultPaid = Boolean(savedCc && Number(savedCc.amount) > 0);
-    var loanDefaultPaid = hasSavedRecord;
+    var loanDefaultPaid = true;
     el.innerHTML = LOANS.map(function(l) {
       if (l.type === 'credit_card') {
         var acct = l.fundedFrom === 'sbi_sav' ? 'SBI' : 'HDFC';
