@@ -6540,40 +6540,26 @@
   }
   .etp-option.active .etp-check { opacity: 1; }
 
-  /* Subtle, localized optical glass reaction — only the nearest edge catches a soft kiss of light */
+  /* Seamless optical glass reaction — uniform continuous face glow + hairline 1px bevel edge (ZERO side-band contrast!) */
   .liquid-slab > .env-face {
     position: absolute; inset: 0; border-radius: inherit;
     pointer-events: none !important; z-index: 2;
     background-image:
-      radial-gradient(220px circle at var(--e1-x, -400px) var(--e1-y, -400px),
-        var(--e1-fc, rgba(253, 224, 71, 0.11)) 0%, var(--e1-fm, rgba(253, 224, 71, 0.035)) 44%, transparent 74%),
-      radial-gradient(180px circle at var(--e2-x, -400px) var(--e2-y, -400px),
-        var(--e2-fc, rgba(163, 230, 53, 0.08)) 0%, var(--e2-fm, rgba(163, 230, 53, 0.025)) 45%, transparent 74%);
+      radial-gradient(250px circle at var(--e1-x, -400px) var(--e1-y, -400px),
+        var(--e1-fc, rgba(253, 224, 71, 0.13)) 0%, var(--e1-fm, rgba(253, 224, 71, 0.05)) 42%, var(--e1-fo, rgba(253, 224, 71, 0.015)) 68%, transparent 88%),
+      radial-gradient(200px circle at var(--e2-x, -400px) var(--e2-y, -400px),
+        var(--e2-fc, rgba(163, 230, 53, 0.09)) 0%, var(--e2-fm, rgba(163, 230, 53, 0.035)) 44%, transparent 82%);
     opacity: var(--env-op, 0);
   }
-  .liquid-slab > .env-bleed {
-    position: absolute; inset: -1px; border-radius: inherit; padding: 16px;
-    filter: blur(12px); -webkit-filter: blur(12px);
-    pointer-events: none !important; z-index: 2;
-    background-image:
-      radial-gradient(170px circle at var(--e1-x, -400px) var(--e1-y, -400px),
-        var(--e1-bc, rgba(253, 224, 71, 0.19)) 0%, transparent 72%),
-      radial-gradient(145px circle at var(--e2-x, -400px) var(--e2-y, -400px),
-        var(--e2-bc, rgba(163, 230, 53, 0.13)) 0%, transparent 72%);
-    opacity: var(--env-op, 0);
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    mask-composite: exclude;
-  }
+  .liquid-slab > .env-bleed { display: none !important; }
   .liquid-slab > .env-rim {
-    position: absolute; inset: 0; border-radius: inherit; padding: 1.4px;
+    position: absolute; inset: 0; border-radius: inherit; padding: 1.1px;
     pointer-events: none !important; z-index: 7;
     background-image:
-      radial-gradient(155px circle at var(--e1-x, -400px) var(--e1-y, -400px),
-        var(--e1-rc, rgba(254, 249, 195, 0.40)) 0%, var(--e1-bc, rgba(251, 191, 36, 0.14)) 38%, transparent 72%),
-      radial-gradient(130px circle at var(--e2-x, -400px) var(--e2-y, -400px),
-        var(--e2-rc, rgba(217, 249, 157, 0.28)) 0%, var(--e2-bc, rgba(163, 230, 53, 0.10)) 40%, transparent 72%);
+      radial-gradient(150px circle at var(--e1-x, -400px) var(--e1-y, -400px),
+        var(--e1-rc, rgba(254, 249, 195, 0.36)) 0%, var(--e1-bc, rgba(251, 191, 36, 0.12)) 40%, transparent 74%),
+      radial-gradient(125px circle at var(--e2-x, -400px) var(--e2-y, -400px),
+        var(--e2-rc, rgba(217, 249, 157, 0.24)) 0%, var(--e2-bc, rgba(163, 230, 53, 0.08)) 42%, transparent 74%);
     opacity: var(--env-op, 0);
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
