@@ -497,6 +497,24 @@ function observeRevealItems() {
         c.insertBefore(layer, c.firstChild);
       }
     }
+    calibrateSilkPrismDurations(document);
+  }
+
+  // Normalize silk-prism sweep duration by tile span (W + H) so tall/large cards
+  // (like Simulator) glide at the same visual speed as smaller cards.
+  function calibrateSilkPrismDurations(scopeEl) {
+    var root = scopeEl || document;
+    var cards = root.querySelectorAll('.liquid-slab');
+    var maxMs = 4200;
+    for (var i = 0; i < cards.length; i++) {
+      var rect = cards[i].getBoundingClientRect();
+      if (!rect.width && !rect.height) continue;
+      var span = rect.width + rect.height;
+      var durSec = Math.max(3.2, Math.min(7.2, 2.0 + (span / 480)));
+      cards[i].style.setProperty('--prism-dur', durSec.toFixed(2) + 's');
+      if (durSec * 1000 > maxMs) maxMs = Math.ceil(durSec * 1000);
+    }
+    return maxMs;
   }
 
   function switchView(viewId) {
@@ -584,38 +602,43 @@ function observeRevealItems() {
 
       prevView.className = 'view-section active ' + outClass;
       nextView.className = 'view-section active ' + inClass + ' tab-hologram-landing';
+      var maxPrismMs = calibrateSilkPrismDurations(nextView);
 
-      var finished = false;
-      function finalize() {
-        if (finished) return;
-        if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return; // Discard stale transition
-        finished = true;
-
-        prevView.className = 'view-section'; // Unmount outgoing view
-        nextView.className = 'view-section active tab-hologram-landing';
+      var outgoingDone = false;
+      function finishOutgoing() {
+        if (outgoingDone) return;
+        if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
+        outgoingDone = true;
+        prevView.className = 'view-section';
         prevView.classList.remove('stagger-out-left', 'stagger-out-right', 'active');
-        nextView.classList.remove('stagger-in-right', 'stagger-in-left');
-        Array.from(nextView.children).forEach(function(c) { c.style.animation = ''; });
         IS_VIEW_TRANSITIONING = false;
         nextView.querySelectorAll('.reveal-item').forEach(function(el) { el.classList.add('is-visible'); });
         observeRevealItems();
         if (viewId === 'yearly') {
-            if (CHART_YEARLY_PILLARS) CHART_YEARLY_PILLARS.resize();
+          if (CHART_YEARLY_PILLARS) CHART_YEARLY_PILLARS.resize();
           if (CHART_YEARLY_ADDED) CHART_YEARLY_ADDED.resize();
         } else if (viewId === 'dashboard') {
           if (CHART_NETWORTH) CHART_NETWORTH.resize();
           if (CHART_ALLOCATION) CHART_ALLOCATION.resize();
           if (CHART_REACTION) CHART_REACTION.resize();
           if (CHART_MONTHLY_CHANGE) CHART_MONTHLY_CHANGE.resize();
+        } else if (viewId === 'simulator') {
+          if (typeof CHART_SIMULATOR !== 'undefined' && CHART_SIMULATOR) CHART_SIMULATOR.resize();
         }
       }
 
-      CURRENT_FINALIZE_TIMER = setTimeout(finalize, 250);
+      CURRENT_FINALIZE_TIMER = setTimeout(finishOutgoing, 660);
+
+      setTimeout(function() {
+        if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
+        nextView.classList.remove('stagger-in-right', 'stagger-in-left');
+        Array.from(nextView.children).forEach(function(c) { c.style.animation = ''; });
+      }, 1300);
 
       TAB_HOLOGRAM_CLEANUP_TIMER = setTimeout(function() {
         if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
         if (nextView) nextView.classList.remove('tab-hologram-landing');
-      }, 4500);
+      }, Math.max(4800, maxPrismMs + 900));
 
     } else if (nextView) {
       document.querySelectorAll('.view-section').forEach(function(el) {
@@ -623,13 +646,14 @@ function observeRevealItems() {
         Array.from(el.children).forEach(function(c) { c.style.animation = ''; });
       });
       nextView.className = 'view-section active tab-hologram-landing';
+      var directMaxMs = calibrateSilkPrismDurations(nextView);
       nextView.querySelectorAll('.reveal-item').forEach(function(el) { el.classList.add('is-visible'); });
       IS_VIEW_TRANSITIONING = false;
       observeRevealItems();
       TAB_HOLOGRAM_CLEANUP_TIMER = setTimeout(function() {
         if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
         if (nextView) nextView.classList.remove('tab-hologram-landing');
-      }, 4500);
+      }, Math.max(4800, directMaxMs + 900));
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -644,7 +668,11 @@ function observeRevealItems() {
         if (CHART_YEARLY_PILLARS) CHART_YEARLY_PILLARS.resize();
         if (CHART_YEARLY_ADDED) CHART_YEARLY_ADDED.resize();
       } else if (viewId === 'simulator') {
-        runYearSimulator();
+        if (typeof CHART_SIMULATOR !== 'undefined' && CHART_SIMULATOR) {
+          CHART_SIMULATOR.resize();
+        } else {
+          runYearSimulator();
+        }
       }
       scrollTimelineChartsToLatest();
       syncAllSegmentGliders(false);
@@ -1014,7 +1042,7 @@ function observeRevealItems() {
     initKeyboardObserver();
     initSecurityVault();
     setTimeout(function() { syncAllGliders(false); syncAllSegmentGliders(false); }, 140);
-    window.addEventListener('resize', function() { syncAllGliders(false); syncAllSegmentGliders(false); });
+    window.addEventListener('resize', function() { syncAllGliders(false); syncAllSegmentGliders(false); calibrateSilkPrismDurations(document); });
   }
 
   function refreshAppData(onDone, skipHologram) {

@@ -1092,10 +1092,10 @@
     transition: none !important;
   }
 
-  /* 1. Slide / Tab Switching Entrance (135deg Perpendicular Edge-to-Edge Sweep - 2x Slower & 30% Softer) */
+  /* 1. Slide / Tab Switching Entrance (135deg Perpendicular Edge-to-Edge Sweep - Constant Velocity per Tile Size) */
   .view-section.tab-hologram-landing .liquid-slab .silk-prism-layer::after {
     opacity: 0.70;
-    animation: silkPrismPass 3.6s cubic-bezier(0.12, 0.85, 0.2, 1) 1 forwards;
+    animation: silkPrismPass var(--prism-dur, 4.2s) cubic-bezier(0.32, 0.08, 0.28, 1) 1 forwards;
   }
 
   /* Stagger delays matching incoming cards for natural cascade */
