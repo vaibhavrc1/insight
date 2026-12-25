@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * WEALTH & SAVINGS PORTFOLIO — MODULAR BACKEND ENGINE (Code.gs) - v105
+ * WEALTH & SAVINGS PORTFOLIO — MODULAR BACKEND ENGINE (Code.gs) - v106
  * ============================================================================
  */
 
@@ -100,6 +100,61 @@ var DEFAULT_MILESTONES = [
   { id: "ms-3", title: "Gold & Silver Bullion Shield", category: "precious", target: 600000 },
   { id: "ms-4", title: "EPF Pillar", category: "epf", target: 500000 }
 ];
+
+// Zero-PII default loan & card configuration (reconciled to statement as on 25 Dec 2026)
+var ALLOWED_LOAN_TYPES = {
+  home: true, car: true, personal: true, education: true, gold: true, credit_card: true
+};
+var DEFAULT_LOANS_SEED = [
+  {
+    id: "ln-sbi-car",
+    name: "SBI Car Loan — Creta King IVT",
+    type: "car",
+    rateType: "Fixed",
+    originalAmount: 400000,
+    balance: 276569,
+    rate: 8.75,
+    totalMonths: 36,
+    monthsCompleted: 12,
+    emi: 12674,
+    fundedFrom: "sbi_sav",
+    startDate: "2025-12-16",
+    startLabel: "16 Dec 2025",
+    partPrepayPenaltyPct: 0,
+    foreclosurePenaltyPct: 2.36,
+    foreclosureFreeAfterMonth: 24
+  },
+  {
+    id: "ln-hdfc-cc",
+    name: "HDFC Diners Club Millennia",
+    type: "credit_card",
+    rateType: "Paid in Full",
+    originalAmount: 0,
+    balance: 0,
+    isLtf: true,
+    fundedFrom: "hdfc_sav",
+    startLabel: "From Dec 2026",
+    revolvingApr: 43.2,
+    paidInFull: true,
+    rate: 0,
+    emi: 0
+  }
+];
+var DEFAULT_LOAN_HISTORY_SEED = {
+  "2025-12": 401534,
+  "2026-01": 391753,
+  "2026-02": 381627,
+  "2026-03": 371698,
+  "2026-04": 361609,
+  "2026-05": 351531,
+  "2026-06": 341297,
+  "2026-07": 331068,
+  "2026-08": 320763,
+  "2026-09": 310308,
+  "2026-10": 299849,
+  "2026-11": 289243,
+  "2026-12": 276569
+};
 
 var RUPEE_FORMAT = '[$\u20B9]#,##0.00;-[$\u20B9]#,##0.00;[$\u20B9]0.00';
 var CHANGE_FORMAT = '+[$\u20B9]#,##0.00;-[$\u20B9]#,##0.00;[$\u20B9]0.00';
@@ -375,6 +430,219 @@ function saveMilestones(milestonesList, token) {
 }
 
 /**
+ * GET OR SAVE LOANS & CREDIT CARDS IN CLOUD SCRIPT PROPERTIES (Zero PII)
+ */
+function getLoans_() {
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty("USER_LOANS_V1");
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_LOANS_SEED));
+}
+
+function getLoanHistory_() {
+  var base = {};
+  for (var k in DEFAULT_LOAN_HISTORY_SEED) {
+    if (DEFAULT_LOAN_HISTORY_SEED.hasOwnProperty(k)) base[k] = DEFAULT_LOAN_HISTORY_SEED[k];
+  }
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty("USER_LOANS_HISTORY_V1");
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        for (var pk in parsed) {
+          if (parsed.hasOwnProperty(pk) && /^\d{4}-(0[1-9]|1[0-2])$/.test(pk)) {
+            var v = Number(parsed[pk]);
+            if (isFinite(v) && v >= 0) base[pk] = Math.round(v);
+          }
+        }
+      }
+    }
+  } catch (e) {}
+  return base;
+}
+
+function sanitizeLoansList_(list) {
+  if (!Array.isArray(list)) throw new Error("Invalid loans list.");
+  if (list.length > 30) throw new Error("Too many loans/cards (max 30).");
+  var clean = [];
+  for (var i = 0; i < list.length; i++) {
+    var l = list[i];
+    if (!l || typeof l !== "object") continue;
+    var type = ALLOWED_LOAN_TYPES[l.type] ? l.type : "car";
+    var id = String(l.id || ("ln-" + Date.now() + "-" + i)).replace(/[^a-zA-Z0-9_-]/g, "").substring(0, 48);
+    var name = String(l.name || "").trim().substring(0, 100) || (type === "credit_card" ? "Credit Card" : "Loan");
+    var bal = Number(l.balance);
+    if (!isFinite(bal) || bal < 0) bal = 0;
+    if (type === "credit_card") {
+      clean.push({
+        id: id,
+        name: name,
+        type: "credit_card",
+        rateType: "Paid in Full",
+        originalAmount: 0,
+        balance: Math.round(bal),
+        isLtf: Boolean(l.isLtf),
+        fundedFrom: l.fundedFrom === "sbi_sav" ? "sbi_sav" : "hdfc_sav",
+        startLabel: String(l.startLabel || "From Dec 2026").trim().substring(0, 40),
+        revolvingApr: Math.max(0, Math.min(80, Number(l.revolvingApr) || 43.2)),
+        paidInFull: true,
+        rate: 0,
+        emi: 0
+      });
+    } else {
+      var orig = Number(l.originalAmount);
+      if (!isFinite(orig) || orig < bal) orig = bal;
+      var rate = Number(l.rate);
+      if (!isFinite(rate) || rate < 0 || rate > 60) rate = 0;
+      var totalMos = Math.max(1, Math.min(480, Math.round(Number(l.totalMonths) || 36)));
+      var doneMos = Math.max(0, Math.min(totalMos, Math.round(Number(l.monthsCompleted) || 0)));
+      var emi = Math.max(0, Math.round(Number(l.emi) || 0));
+      if (bal <= 0) emi = 0;
+      var sDate = /^\d{4}-\d{2}-\d{2}$/.test(String(l.startDate || "")) ? String(l.startDate) : "";
+      clean.push({
+        id: id,
+        name: name,
+        type: type,
+        rateType: l.rateType === "Floating" ? "Floating" : "Fixed",
+        originalAmount: Math.round(orig),
+        balance: Math.round(bal),
+        rate: Number(rate.toFixed(3)),
+        totalMonths: totalMos,
+        monthsCompleted: doneMos,
+        emi: emi,
+        fundedFrom: l.fundedFrom === "hdfc_sav" ? "hdfc_sav" : "sbi_sav",
+        startDate: sDate,
+        startLabel: String(l.startLabel || sDate || "").trim().substring(0, 40),
+        partPrepayPenaltyPct: Math.max(0, Math.min(25, Number(l.partPrepayPenaltyPct) || 0)),
+        foreclosurePenaltyPct: Math.max(0, Math.min(25, Number(l.foreclosurePenaltyPct) || 0)),
+        foreclosureFreeAfterMonth: Math.max(0, Math.min(480, Math.round(Number(l.foreclosureFreeAfterMonth) || 0))),
+        closed: bal <= 0
+      });
+    }
+  }
+  return clean;
+}
+
+function computeLoanSummary_(loans) {
+  var loanDebt = 0, cardDebt = 0, orig = 0, emi = 0, intNow = 0, wRate = 0, active = 0;
+  for (var i = 0; i < loans.length; i++) {
+    var l = loans[i];
+    if (l.balance > 0) active++;
+    if (l.type === "credit_card") {
+      cardDebt += (Number(l.balance) || 0);
+    } else {
+      var b = Number(l.balance) || 0;
+      loanDebt += b;
+      orig += (Number(l.originalAmount) || 0);
+      if (b > 0) emi += (Number(l.emi) || 0);
+      intNow += b * ((Number(l.rate) || 0) / 1200);
+      wRate += b * (Number(l.rate) || 0);
+    }
+  }
+  var debt = loanDebt + cardDebt;
+  var apr = loanDebt > 0 ? Number((wRate / loanDebt).toFixed(2)) : 0;
+  var prinNow = Math.max(0, emi - intNow);
+  var paidPct = orig > 0 ? Math.max(0, Math.min(100, ((orig - loanDebt) / orig) * 100)) : 100;
+  return {
+    debt: Math.round(debt),
+    loanDebt: Math.round(loanDebt),
+    cardDebt: Math.round(cardDebt),
+    orig: Math.round(orig),
+    emi: Math.round(emi),
+    intNow: Math.round(intNow),
+    prinNow: Math.round(prinNow),
+    apr: apr,
+    paidPct: Number(paidPct.toFixed(1)),
+    active: active
+  };
+}
+
+function getLoans(token) {
+  if (!validateSessionToken_(token)) return authErrorResponse_();
+  return { loans: getLoans_(), loanHistory: getLoanHistory_() };
+}
+
+function saveLoans(loansList, token, optYm) {
+  if (!validateSessionToken_(token)) return authErrorResponse_();
+  var clean = sanitizeLoansList_(loansList);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var props = PropertiesService.getScriptProperties();
+    props.setProperty("USER_LOANS_V1", JSON.stringify(clean));
+    if (optYm && /^\d{4}-(0[1-9]|1[0-2])$/.test(String(optYm))) {
+      var hist = getLoanHistory_();
+      var ls = computeLoanSummary_(clean);
+      hist[String(optYm)] = ls.loanDebt;
+      props.setProperty("USER_LOANS_HISTORY_V1", JSON.stringify(hist));
+    }
+    return buildPortfolioData_();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function recordLoanPrepayment(payload, token) {
+  if (!validateSessionToken_(token)) return authErrorResponse_();
+  if (!payload || typeof payload !== "object") throw new Error("Invalid prepayment payload.");
+  var loanId = String(payload.loanId || "").trim();
+  var amount = Number(payload.amount);
+  var fee = Math.max(0, Number(payload.fee) || 0);
+  var isPreclose = Boolean(payload.isPreclose);
+  var deductFromSbi = Boolean(payload.deductFromSbi);
+  var ym = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(payload.ym || "")) ? String(payload.ym) : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM");
+  if (!loanId || (!isPreclose && (!isFinite(amount) || amount <= 0))) {
+    throw new Error("Invalid loan ID or payment amount.");
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var loans = getLoans_();
+    var target = null;
+    for (var i = 0; i < loans.length; i++) {
+      if (loans[i].id === loanId && loans[i].type !== "credit_card") { target = loans[i]; break; }
+    }
+    if (!target) throw new Error("Loan not found.");
+    var applied = isPreclose ? target.balance : Math.min(target.balance, Math.round(amount));
+    var totalOut = Math.round(applied + fee);
+    target.balance = Math.max(0, Math.round(target.balance - applied));
+    if (target.balance <= 0) { target.balance = 0; target.emi = 0; target.closed = true; }
+
+    var props = PropertiesService.getScriptProperties();
+    props.setProperty("USER_LOANS_V1", JSON.stringify(loans));
+    var hist = getLoanHistory_();
+    hist[ym] = computeLoanSummary_(loans).loanDebt;
+    props.setProperty("USER_LOANS_HISTORY_V1", JSON.stringify(hist));
+
+    if (deductFromSbi && totalOut > 0) {
+      var ss = SpreadsheetApp.getActiveSpreadsheet();
+      var sheet = ss.getSheetByName("Portfolio_Data");
+      if (sheet && sheet.getLastRow() >= 2) {
+        var lastRow = sheet.getLastRow();
+        var dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+        var targetRow = -1;
+        for (var rIdx = 0; rIdx < dates.length; rIdx++) {
+          var dp = parseIsoDateParts_(dates[rIdx][0]);
+          if (dp && dp.ym === ym) { targetRow = rIdx + 2; break; }
+        }
+        if (targetRow === -1) targetRow = lastRow;
+        var curSbi = Number(sheet.getRange(targetRow, 4).getValue()) || 0;
+        sheet.getRange(targetRow, 4).setValue(Math.max(0, Number((curSbi - totalOut).toFixed(2))));
+        SpreadsheetApp.flush();
+      }
+    }
+    return buildPortfolioData_();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
  * FETCHES COMPLETE PORTFOLIO DATA, YEARLY SUMMARIES, AND MARKET REACTION DATA
  */
 function getInitialData(token) {
@@ -396,13 +664,23 @@ function buildPortfolioData_() {
   var records = [];
   var labels = [];
   var netWorthArr = [];
+  var debtArr = [];
+  var trueNetArr = [];
   var marketArr = [];
   var bankArr = [];
   var epfArr = [];
   var mfArr = [];
   var goldArr = [];
   var silverArr = [];
+  var bullionArr = [];
   var monthlyChangeArr = [];
+  var monthlyChangePctArr = [];
+
+  var loans = getLoans_();
+  var loanHistory = getLoanHistory_();
+  var loanSummary = computeLoanSummary_(loans);
+  var histKeys = Object.keys(loanHistory).sort();
+  var latestHistYm = histKeys.length ? histKeys[histKeys.length - 1] : "2026-12";
 
   var niftyRaw = [];
   var goldBenchRaw = [];
@@ -459,6 +737,17 @@ function buildPortfolioData_() {
     var epfChange = prevRec ? (epf - prevEpf) : 0;
     var epfChangePct = (prevEpf > 0) ? Number(((epfChange / prevEpf) * 100).toFixed(2)) : 0;
 
+    var recDebt = 0;
+    if (loanHistory.hasOwnProperty(ymKey)) {
+      recDebt = Math.round(Number(loanHistory[ymKey]) || 0);
+    } else if (ymKey > latestHistYm) {
+      recDebt = loanSummary.loanDebt;
+    }
+    if (ymKey >= "2026-12" && loanSummary.cardDebt > 0 && ymKey === latestHistYm) {
+      recDebt += loanSummary.cardDebt;
+    }
+    var recTrueNet = Number((net_worth - recDebt).toFixed(2));
+
     var rec = {
       monthIso: dIso,
       year: yearStr,
@@ -481,6 +770,8 @@ function buildPortfolioData_() {
       marketChange: marketChange,
       marketChangePct: marketChangePct,
       net_worth: net_worth,
+      debt: recDebt,
+      trueNet: recTrueNet,
       monthlyChange: monthlyChange,
       monthlyChangePct: monthlyChangePct,
       notes: notes
@@ -489,13 +780,17 @@ function buildPortfolioData_() {
 
     labels.push(label);
     netWorthArr.push(net_worth);
+    debtArr.push(recDebt);
+    trueNetArr.push(recTrueNet);
     marketArr.push(total_market);
     bankArr.push(total_bank);
     epfArr.push(epf);
     mfArr.push(mf);
     goldArr.push(gold);
     silverArr.push(silver);
+    bullionArr.push(Number((gold + silver).toFixed(2)));
     monthlyChangeArr.push(monthlyChange);
+    monthlyChangePctArr.push(monthlyChangePct);
 
     var bench = benchmarksMap[ymKey] || lastKnownBench;
     lastKnownBench = bench;
@@ -561,6 +856,8 @@ function buildPortfolioData_() {
         startEpf: startEpfVal,
         startMarket: startMarketVal,
         closingWealth: r.net_worth,
+        closingDebt: r.debt,
+        closingTrueNet: r.trueNet,
         closingBank: r.total_bank,
         closingEpf: r.epf,
         closingMarket: r.total_market,
@@ -580,6 +877,8 @@ function buildPortfolioData_() {
     var ym = yearlyMap[y];
     ym.monthsLogged += 1;
     ym.closingWealth = r.net_worth;
+    ym.closingDebt = r.debt;
+    ym.closingTrueNet = r.trueNet;
     ym.closingBank = r.total_bank;
     ym.closingEpf = r.epf;
     ym.closingMarket = r.total_market;
@@ -655,8 +954,13 @@ function buildPortfolioData_() {
     latest: latest,
     yearlySummary: yearlySummary,
     milestones: getMilestones_(),
+    loans: loans,
+    loanHistory: loanHistory,
+    loanSummary: loanSummary,
     summary: {
       netWorth: nw,
+      trueNet: Number((nw - loanSummary.debt).toFixed(2)),
+      debt: loanSummary.debt,
       marketWealth: mw,
       bankBalance: bb,
       epf: epfVal,
@@ -681,13 +985,17 @@ function buildPortfolioData_() {
     chartData: {
       labels: labels,
       netWorth: netWorthArr,
+      debt: debtArr,
+      trueNet: trueNetArr,
       market: marketArr,
       bank: bankArr,
       epf: epfArr,
       mf: mfArr,
       gold: goldArr,
       silver: silverArr,
+      bullion: bullionArr,
       monthlyChange: monthlyChangeArr,
+      monthlyChangePct: monthlyChangePctArr,
       reaction: reactionData
     }
   };
@@ -752,6 +1060,16 @@ function saveRecord(p, token) {
     } catch (benchErr) {
       Logger.log("Notice: Market benchmark sync: " + benchErr);
     }
+
+    // Track closing debt snapshot for newly logged months (>= 2026-12) without overwriting historical statement months
+    try {
+      var ymSave = clean.month.substring(0, 7);
+      var lHist = getLoanHistory_();
+      if (ymSave >= "2026-12" && !lHist.hasOwnProperty(ymSave)) {
+        lHist[ymSave] = computeLoanSummary_(getLoans_()).loanDebt;
+        PropertiesService.getScriptProperties().setProperty("USER_LOANS_HISTORY_V1", JSON.stringify(lHist));
+      }
+    } catch (lhErr) {}
 
     SpreadsheetApp.flush();
     return buildPortfolioData_();

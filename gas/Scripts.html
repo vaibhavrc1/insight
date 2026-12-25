@@ -365,7 +365,7 @@ function observeRevealItems() {
      LIQUID-MERCURY GLIDER & KINETIC CARD STAGGER NAVIGATION
      ========================================================================== */
   var CURRENT_VIEW = 'dashboard';
-  var VIEW_ORDER = ['dashboard', 'yearly', 'simulator', 'entry', 'history'];
+  var VIEW_ORDER = ['dashboard', 'yearly', 'loans', 'simulator', 'entry', 'history'];
   var IS_VIEW_TRANSITIONING = false;
   var VIEW_TRANSITION_TOKEN = 0;
   var CURRENT_FINALIZE_TIMER = null;
@@ -541,6 +541,8 @@ function observeRevealItems() {
     ensureSilkPrismLayers();
     if (viewId === 'yearly' && APP_STATE) {
       try { renderYearlyView(APP_STATE); } catch(e) { console.error(e); }
+    } else if (viewId === 'loans' && APP_STATE) {
+      try { renderLoansView(); } catch(e) { console.error(e); }
     } else if (viewId === 'history' && APP_STATE) {
       try { renderHistory(APP_STATE); } catch(e) { console.error(e); }
     }
@@ -729,6 +731,7 @@ function observeRevealItems() {
     });
     CHART_NETWORTH = CHART_ALLOCATION = CHART_REACTION = CHART_MONTHLY_CHANGE = null;
     CHART_YEARLY_PILLARS = CHART_YEARLY_ADDED = CHART_SIMULATOR = CHART_FULLVIEW = null;
+    if (typeof clearV2VaultState === 'function') clearV2VaultState();
   }
 
   function startLockoutCountdown(seconds) {
@@ -976,6 +979,7 @@ function observeRevealItems() {
     if (typeof closeMonthDetailOverlay === 'function') closeMonthDetailOverlay();
     if (typeof closeChartFullView === 'function') closeChartFullView();
     if (typeof closeMonthPopover === 'function') closeMonthPopover();
+    if (typeof closeV2Overlays === 'function') closeV2Overlays();
 
     clearVaultDomData();
     document.body.classList.add('vault-locked');
@@ -3227,6 +3231,7 @@ function observeRevealItems() {
     document.getElementById('in-gold').value = rec.gold;
     document.getElementById('in-silver').value = rec.silver;
     document.getElementById('in-notes').value = rec.notes || '';
+    if (typeof renderEntryLoansList === 'function') renderEntryLoansList();
     FORM_DIRTY = false;
   }
 
@@ -4799,7 +4804,8 @@ function observeRevealItems() {
     }
   }
 
-  // Keyboard accessibility: dismiss open overlays with Escape key
+  // Keyboard accessibility handled in v106 block below
+  function _unusedLegacyEscMarker() { return;
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape' || e.key === 'Esc') {
       var fullviewBackdrop = document.getElementById('chart-fullview-backdrop');
@@ -4817,6 +4823,1528 @@ function observeRevealItems() {
         closeNoteModal();
         return;
       }
+      closeMonthPopover();
+    }
+  });
+
+  }
+
+
+  /* === INSIGHT v106 LIVE UPGRADE ENGINE (Loans, Credit Card, Rolling Wheel, Chart Parity) === */
+  var V2_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var LOAN_TYPE_LABELS = { home: 'Home Loan', car: 'Car Loan', personal: 'Personal Loan', education: 'Education Loan', gold: 'Gold Loan', credit_card: 'Credit Card' };
+  var CLOSE_X_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+
+  var LOANS = [];
+  var HERO_MODE = 'net';
+  var CHART_RANGE = 0;
+  var ALLOC_MODE = 'accounts';
+  var REACTION_SCALE = 'raw';
+  var MC_UNIT = 'inr';
+  var ROLL_AVG = { mc: 0, ym: 0 };
+  var PREPAY_MODE = 'reduce_tenure';
+  var SELECTED_LOAN_ID = 'ln-sbi-car';
+  var LOANS_DRAWER_OPEN = false;
+  var SIM_PRECLOSE_MODE = 'keep';
+  var ACTIVE_DRILL_YEAR = null;
+  var YM_CHART_MODE = 'net';
+  var CHART_PREPAY = null;
+  var CHART_YM = null;
+  var EDITING_LOAN_ID = null;
+  var PARTPAY_LOAN_ID = null;
+  var PRECLOSE_LOAN_ID = null;
+
+  var RANGE_OPTS = [
+    { val: 0, label: 'All', full: 'All History' },
+    { val: 3, label: '3M', full: 'Last 3 Months' },
+    { val: 6, label: '6M', full: 'Last 6 Months' },
+    { val: 9, label: '9M', full: 'Last 9 Months' },
+    { val: 12, label: '12M', full: 'Last 1 Year' },
+    { val: 18, label: '18M', full: 'Last 18 Months' },
+    { val: 24, label: '24M', full: 'Last 2 Years' },
+    { val: 36, label: '36M', full: 'Last 3 Years' }
+  ];
+  var AVG_WHEEL_OPTS = [{ val: 0, label: 'Off', full: 'Off' }];
+  for (var _aw = 2; _aw <= 12; _aw++) AVG_WHEEL_OPTS.push({ val: _aw, label: _aw + 'M', full: _aw + ' Months' });
+
+  function closeV2Overlays() {
+    closeWheel();
+    closeAddLoanModal();
+    closePartPayModal();
+    closePrecloseModal();
+  }
+  function clearV2VaultState() {
+    LOANS = [];
+    LOANS_DRAWER_OPEN = false;
+    ACTIVE_DRILL_YEAR = null;
+    closeV2Overlays();
+    ['ln-sum-debt','ln-sum-emi','ln-sum-prin','ln-sum-free','kpi-loans'].forEach(function(id) {
+      var el = document.getElementById(id); if (el) el.innerText = '₹ --';
+    });
+    ['loans-cards-container','entry-loans-list','ym-table-body','ym-kpis'].forEach(function(id) {
+      var el = document.getElementById(id); if (el) el.innerHTML = '';
+    });
+    if (CHART_PREPAY) { try { CHART_PREPAY.destroy(); } catch (e) {} CHART_PREPAY = null; }
+    if (CHART_YM) { try { CHART_YM.destroy(); } catch (e) {} CHART_YM = null; }
+  }
+
+  function hexToRgba(hex, a) {
+    var h = String(hex || '#38BDF8').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  function calcRollingAvg(vals, w, decimals) {
+    var dec = decimals || 0;
+    var f = Math.pow(10, dec);
+    var out = [];
+    for (var i = 0; i < vals.length; i++) {
+      var s = Math.max(0, i - w + 1), sum = 0;
+      for (var k = s; k <= i; k++) sum += (Number(vals[k]) || 0);
+      var avg = sum / (i - s + 1);
+      out.push(dec > 0 ? Math.round(avg * f) / f : Math.round(avg));
+    }
+    return out;
+  }
+  function makeRollingAvgLine(label, vals, hex, win, fmt, yAxisID, extra) {
+    var dec = (fmt === 'repoRate' || fmt === 'signedPct') ? 2 : 0;
+    var data = calcRollingAvg(vals, win, dec);
+    var ds = {
+      type: 'line',
+      label: win + 'M Avg · ' + label,
+      tooltipFormat: fmt || 'currency',
+      data: data,
+      borderColor: hexToRgba(hex, 0.24),
+      borderWidth: 1.25,
+      borderDash: [],
+      tension: 0.38,
+      fill: false,
+      pointRadius: 0,
+      pointHoverRadius: 0,
+      isAvgLine: true
+    };
+    if (yAxisID) ds.yAxisID = yAxisID;
+    if (extra) { for (var ek in extra) { if (extra.hasOwnProperty(ek)) ds[ek] = extra[ek]; } }
+    return ds;
+  }
+  var zeroBaselinePlugin = {
+    id: 'zeroBaseline',
+    beforeDatasetsDraw: function(chart) {
+      var ctx = chart.ctx, ca = chart.chartArea, y = chart.scales && chart.scales.y;
+      if (!y && chart.scales && chart.scales.yShared) y = chart.scales.yShared;
+      if (!ca || !y || y.min > 0 || y.max < 0) return;
+      var py = y.getPixelForValue(0);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.24)';
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(ca.left, py); ctx.lineTo(ca.right, py); ctx.stroke();
+      ctx.restore();
+    }
+  };
+  function addMonthsLabel(m) {
+    var base = (APP_STATE && APP_STATE.latest) ? parseIsoMonth(APP_STATE.latest.monthIso) : { year: 2026, month: 12 };
+    var t = base.year * 12 + (base.month - 1) + Math.max(0, Math.round(m));
+    return V2_MONTHS[t % 12] + ' ' + Math.floor(t / 12);
+  }
+  function fmtTenure(m) {
+    m = Math.max(0, Math.round(m));
+    var y = Math.floor(m / 12), r = m % 12;
+    return y === 0 ? r + 'm' : r === 0 ? y + 'y' : y + 'y ' + r + 'm';
+  }
+  function calcEmi(p, rPct, n) {
+    var r = rPct / 1200;
+    if (r === 0) return p / Math.max(1, n);
+    var f = Math.pow(1 + r, n);
+    return (p * r * f) / (f - 1);
+  }
+  function estMonths(bal, rPct, emi) {
+    var r = rPct / 1200;
+    if (bal <= 0) return 0;
+    if (r === 0) return Math.ceil(bal / Math.max(1, emi));
+    if (emi <= bal * r) return 480;
+    return Math.ceil(-Math.log(1 - (bal * r) / emi) / Math.log(1 + r));
+  }
+  function calcAmort(loan, opts) {
+    opts = opts || {};
+    var bal = Number(loan.balance) || 0, r = (Number(loan.rate) || 0) / 1200;
+    var emi = Number(loan.emi) || 0, origN = estMonths(bal, Number(loan.rate) || 0, emi);
+    var lump = opts.lump || 0, extra = opts.extra || 0, step = opts.step || 0, mode = opts.mode || 'reduce_tenure';
+    var ti = 0, m = 0, bals = [bal], emis = [bal > 0 ? emi : 0];
+    while (bal > 0.5 && m < 360) {
+      m++;
+      var intAmt = bal * r;
+      if (m === 1 && lump > 0) {
+        bal = Math.max(0, bal - Math.min(lump, bal));
+        if (mode === 'reduce_emi' && bal > 0) emi = calcEmi(bal, Number(loan.rate) || 0, Math.max(1, origN));
+      }
+      var pay = Math.min(bal + intAmt, emi), prin = Math.max(0, pay - intAmt);
+      bal = Math.max(0, bal - prin);
+      var ex = Math.min(bal, extra * Math.pow(1 + step / 100, Math.floor((m - 1) / 12)));
+      bal = Math.max(0, bal - ex);
+      ti += intAmt; bals.push(bal); emis.push(bal > 0.5 ? emi : 0);
+    }
+    return { months: m, totalInt: ti, emi: emi, bals: bals, emis: emis };
+  }
+  function simMulti(extraPool) {
+    var act = LOANS.filter(function(l) { return l.type !== 'credit_card' && l.balance > 0; })
+      .map(function(l) { return { id: l.id, name: l.name, rate: Number(l.rate) || 0, bal: Number(l.balance) || 0, emi: Number(l.emi) || 0, done: null }; });
+    if (!act.length) return { months: 0, free: addMonthsLabel(0), order: [], totalInt: 0 };
+    var budget = act.reduce(function(s, l) { return s + l.emi; }, 0) + (extraPool || 0);
+    var m = 0, ti = 0, order = [];
+    while (act.some(function(l) { return l.bal > 0.5; }) && m < 360) {
+      m++; var spent = 0;
+      act.forEach(function(l) {
+        if (l.bal <= 0.5) return;
+        var intAmt = l.bal * (l.rate / 1200); ti += intAmt;
+        var pay = Math.min(l.bal + intAmt, l.emi); l.bal = Math.max(0, l.bal + intAmt - pay); spent += pay;
+        if (l.bal <= 0.5 && l.done === null) { l.bal = 0; l.done = m; order.push({ name: l.name, label: addMonthsLabel(m), m: m }); }
+      });
+      var sur = Math.max(0, budget - spent);
+      var targets = act.filter(function(l) { return l.bal > 0.5; }).sort(function(a, b) { return b.rate - a.rate; });
+      for (var i = 0; i < targets.length; i++) {
+        if (sur <= 0.5) break;
+        var t = targets[i], ap = Math.min(sur, t.bal); t.bal -= ap; sur -= ap;
+        if (t.bal <= 0.5 && t.done === null) { t.bal = 0; t.done = m; order.push({ name: t.name, label: addMonthsLabel(m), m: m }); }
+      }
+    }
+    return { months: m, free: addMonthsLabel(m), order: order, totalInt: ti };
+  }
+  function getLoanSummaryClient() {
+    var terms = LOANS.filter(function(l) { return l.type !== 'credit_card'; });
+    var cards = LOANS.filter(function(l) { return l.type === 'credit_card'; });
+    var loanDebt = terms.reduce(function(s, l) { return s + (Number(l.balance) || 0); }, 0);
+    var cardDebt = cards.reduce(function(s, c) { return s + (Number(c.balance) || 0); }, 0);
+    var debt = loanDebt + cardDebt;
+    var orig = terms.reduce(function(s, l) { return s + (Number(l.originalAmount) || 0); }, 0);
+    var emi = terms.reduce(function(s, l) { return s + (l.balance > 0 ? (Number(l.emi) || 0) : 0); }, 0);
+    var intNow = terms.reduce(function(s, l) { return s + (Number(l.balance) || 0) * ((Number(l.rate) || 0) / 1200); }, 0);
+    var prinNow = Math.max(0, emi - intNow);
+    var apr = loanDebt > 0 ? terms.reduce(function(s, l) { return s + (Number(l.balance) || 0) * (Number(l.rate) || 0); }, 0) / loanDebt : 0;
+    var paidPct = orig > 0 ? Math.max(0, Math.min(100, ((orig - loanDebt) / orig) * 100)) : 100;
+    var multi = simMulti(0);
+    return { debt: Math.round(debt), loanDebt: Math.round(loanDebt), cardDebt: Math.round(cardDebt), orig: Math.round(orig), emi: Math.round(emi), intNow: Math.round(intNow), prinNow: Math.round(prinNow), apr: apr, paidPct: paidPct, free: multi.free, months: multi.months, active: LOANS.filter(function(l) { return l.balance > 0; }).length };
+  }
+  function getPrecloseInfo(loan) {
+    var freeAfter = Math.max(0, Math.round(Number(loan && loan.foreclosureFreeAfterMonth) || 0));
+    var done = Math.max(0, Math.round(Number(loan && loan.monthsCompleted) || 0));
+    var inLock = freeAfter > 0 && done < freeAfter;
+    var mosLeft = Math.max(0, freeAfter - done);
+    var freeDateFull = 'Anytime', freeDateShort = 'Anytime';
+    if (freeAfter > 0) {
+      if (loan && loan.startDate && /^\d{4}-\d{2}-\d{2}$/.test(loan.startDate)) {
+        var sp = loan.startDate.split('-').map(Number);
+        var dt = new Date(sp[0], (sp[1] - 1) + freeAfter, sp[2]);
+        freeDateFull = dt.getDate() + ' ' + V2_MONTHS[dt.getMonth()] + ' ' + dt.getFullYear();
+        freeDateShort = V2_MONTHS[dt.getMonth()] + " '" + String(dt.getFullYear()).slice(2);
+      } else {
+        freeDateFull = freeAfter + ' mo from open';
+        freeDateShort = '+' + mosLeft + 'm';
+      }
+    }
+    return { freeAfter: freeAfter, done: done, inLock: inLock, mosLeft: mosLeft, freeDateFull: freeDateFull, freeDateShort: freeDateShort };
+  }
+  function getCarLoan() {
+    var c = LOANS.find(function(l) { return l.id === 'ln-sbi-car' && l.type !== 'credit_card'; });
+    if (c) return c;
+    return LOANS.find(function(l) { return l.type !== 'credit_card' && l.balance > 0; }) || null;
+  }
+  function getSimPrecloseOpts() {
+    var car = getCarLoan();
+    var info = car ? getPrecloseInfo(car) : { inLock: false, freeDateShort: 'Anytime', freeDateFull: 'Anytime' };
+    var fcPct = (car && info.inLock) ? (Number(car.foreclosurePenaltyPct) || 0) : 0;
+    var out = [
+      { val: 'keep', label: 'Keep Running', full: 'Keep Running' },
+      { val: 'now', label: 'Close Now', full: 'Close Now (' + fcPct + '%)' }
+    ];
+    if (info.inLock) out.push({ val: 'yr2', label: info.freeDateShort + ' (₹0)', full: info.freeDateShort + ' (₹0 Fee)' });
+    return out;
+  }
+
+  /* Override tooltip renderer for new v106 formats + doughnut slice dots */
+  function renderLiquidGlassTooltip(context) {
+    var chart = context.chart, tooltip = context.tooltip;
+    var parent = chart.canvas && chart.canvas.parentNode; if (!parent) return;
+    var el = parent.querySelector('.apple-liquid-glass-tooltip');
+    if (!el) { el = document.createElement('div'); el.className = 'apple-liquid-glass-tooltip'; parent.appendChild(el); }
+    if (tooltip.opacity === 0) { el.style.opacity = '0'; el.style.pointerEvents = 'none'; return; }
+    var pts = tooltip.dataPoints || []; if (!pts.length) return;
+    function fmtRaw(rf, rv) {
+      if (rf === 'points') return Math.round(rv).toLocaleString('en-IN') + ' pts';
+      if (rf === 'goldRate') return '₹' + Math.round(rv).toLocaleString('en-IN') + '/10g';
+      if (rf === 'silverRate') return '₹' + Math.round(rv).toLocaleString('en-IN') + '/kg';
+      if (rf === 'repoRate') return rv.toFixed(2) + '% p.a.';
+      return formatCompactLakhs(rv);
+    }
+    var rows = pts.map(function(p) {
+      var f = p.dataset.tooltipFormat || 'currency', v = Number(p.raw);
+      var rv = Array.isArray(p.dataset.rawVals) ? Number(p.dataset.rawVals[p.dataIndex]) : null;
+      var txt = formatIndian(v, false);
+      if (f === 'signedCurrency') txt = (v > 0 ? '+' : '') + formatIndian(v, false);
+      else if (f === 'signedPct') txt = (v > 0 ? '+' : '') + v.toFixed(1) + '%' + (rv !== null ? ' (' + fmtRaw(p.dataset.rawFormat || 'currency', rv) + ')' : '');
+      else if (f === 'pctShare') txt = v.toFixed(1) + '%' + (rv !== null ? ' (' + formatCompactLakhs(rv) + ')' : '');
+      else if (f === 'donutShare') {
+        var tot = p.dataset.data.reduce(function(a, b) { return a + (Number(b) || 0); }, 0) || 1;
+        txt = formatIndian(v, false) + ' (' + ((v / tot) * 100).toFixed(1) + '%)';
+      } else if (f === 'points') txt = Math.round(v).toLocaleString('en-IN') + ' pts';
+      else if (f === 'goldRate') txt = '₹' + Math.round(v).toLocaleString('en-IN') + ' / 10g';
+      else if (f === 'silverRate') txt = '₹' + Math.round(v).toLocaleString('en-IN') + ' / kg';
+      else if (f === 'repoRate') txt = v.toFixed(2) + '% p.a.';
+      var c = (chart.config.type === 'doughnut' && Array.isArray(p.dataset.backgroundColor))
+        ? p.dataset.backgroundColor[p.dataIndex]
+        : (Array.isArray(p.dataset.borderColor) ? p.dataset.borderColor[p.dataIndex] : (p.dataset.borderColor || '#38BDF8'));
+      var lbl = cleanChartLabel(p.dataset.label || p.label || '');
+      return '<div class="alg-row"><div class="alg-label"><span class="alg-dot" style="background:' + escapeHtml(c) + ';box-shadow:0 0 6px ' + escapeHtml(c) + ';"></span><span>' + escapeHtml(lbl) + '</span></div><span class="alg-val">' + txt + '</span></div>';
+    }).join('');
+    var title = (tooltip.title && tooltip.title.length) ? tooltip.title[0] : '';
+    el.innerHTML = (title ? '<div class="alg-title">' + escapeHtml(title) + '</div>' : '') + '<div class="alg-body">' + rows + '</div>';
+    var pr = parent.getBoundingClientRect(), cr = chart.canvas.getBoundingClientRect();
+    var px = (cr.left - pr.left) + tooltip.caretX, py = (cr.top - pr.top) + tooltip.caretY;
+    var w = el.offsetWidth || 180, h = el.offsetHeight || 72;
+    var left = Math.max(8, Math.min(parent.clientWidth - w - 8, px - w / 2));
+    var top = (py - h - 14 < 6) ? (py + 16) : (py - h - 14);
+    el.style.left = left + 'px'; el.style.top = top + 'px'; el.style.opacity = '1';
+  }
+
+  /* === iOS CLOCK-APP DRUM WHEEL PICKER === */
+  var WHEEL_ITEM_H = 36, ACTIVE_WHEEL_KIND = null, WHEEL_RAF = null, WHEEL_LAST_IDX = -1, WHEEL_IGNORE_SCROLL = false;
+  var WHEEL_META = {
+    mcavg:  { title: 'Rolling Avg', opts: function() { return AVG_WHEEL_OPTS; }, get: function() { return ROLL_AVG.mc; }, set: function(v) { setRollingAvg('mc', v); }, reset: 0 },
+    ymavg:  { title: 'Rolling Avg', opts: function() { return AVG_WHEEL_OPTS; }, get: function() { return ROLL_AVG.ym; }, set: function(v) { setRollingAvg('ym', v); }, reset: 0 },
+    range:  { title: 'Duration',    opts: function() { return RANGE_OPTS; },     get: function() { return CHART_RANGE; }, set: function(v) { setChartRange(v); }, reset: 0 },
+    simpre: { title: 'Preclose',    opts: function() { return getSimPrecloseOpts(); }, get: function() { return SIM_PRECLOSE_MODE; }, set: function(v) {
+      SIM_PRECLOSE_MODE = v;
+      var opts = getSimPrecloseOpts(), opt = opts.find(function(o) { return o.val === v; }) || opts[0];
+      var lbl = document.getElementById('lbl-sim-preclose'); if (lbl) lbl.textContent = opt.label;
+      var btn = document.getElementById('btn-sim-preclose-roller'); if (btn) btn.classList.toggle('avg-active', v !== 'keep');
+      runYearSimulator();
+    }, reset: 'keep' }
+  };
+  function updateAvgTrigger(btnId, lblId, win) {
+    var btn = document.getElementById(btnId), lbl = document.getElementById(lblId);
+    if (lbl) lbl.textContent = win > 0 ? (win + 'M') : 'Off';
+    if (btn) btn.classList.toggle('avg-active', win > 0);
+  }
+  function getWheelEl() {
+    var el = document.getElementById('global-wheel-popover');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'global-wheel-popover';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-label', 'Scroll wheel selector');
+      el.innerHTML =
+        '<div class="wheel-header"><span id="wh-title">Rolling Avg</span><strong id="wh-readout">Off</strong></div>' +
+        '<div class="wheel-stage"><div class="wheel-lens"></div><div class="wheel-drum" id="wh-drum" tabindex="0"></div></div>' +
+        '<div class="wheel-footer"><button type="button" class="wheel-reset-btn" id="wh-reset">Reset</button><button type="button" class="btn-compact cyan" onclick="closeWheel()">Done</button></div>';
+      document.body.appendChild(el);
+      var drum = el.querySelector('#wh-drum');
+      drum.addEventListener('scroll', function() {
+        if (WHEEL_RAF) cancelAnimationFrame(WHEEL_RAF);
+        WHEEL_RAF = requestAnimationFrame(function() { updateWheelPhysics(drum, !WHEEL_IGNORE_SCROLL); });
+      }, { passive: true });
+      drum.addEventListener('keydown', function(e) {
+        if (!ACTIVE_WHEEL_KIND) return;
+        var opts = WHEEL_META[ACTIVE_WHEEL_KIND].opts();
+        var curIdx = Math.max(0, Math.min(opts.length - 1, Math.round(drum.scrollTop / WHEEL_ITEM_H)));
+        if (e.key === 'ArrowDown') { e.preventDefault(); scrollWheelToIndex(curIdx + 1, true); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); scrollWheelToIndex(curIdx - 1, true); }
+        else if (e.key === 'Enter') { e.preventDefault(); closeWheel(); }
+      });
+      el.querySelector('#wh-reset').addEventListener('click', function() {
+        if (!ACTIVE_WHEEL_KIND) return;
+        var meta = WHEEL_META[ACTIVE_WHEEL_KIND], opts = meta.opts();
+        var idx = Math.max(0, opts.findIndex(function(o) { return o.val === meta.reset; }));
+        scrollWheelToIndex(idx, true);
+      });
+    }
+    return el;
+  }
+  function updateWheelPhysics(drum, commit) {
+    if (!ACTIVE_WHEEL_KIND) return;
+    var meta = WHEEL_META[ACTIVE_WHEEL_KIND], opts = meta.opts(), center = drum.scrollTop;
+    var items = drum.querySelectorAll('.wheel-item');
+    var idx = Math.max(0, Math.min(opts.length - 1, Math.round(center / WHEEL_ITEM_H)));
+    for (var i = 0; i < items.length; i++) {
+      var d = (center - i * WHEEL_ITEM_H) / WHEEL_ITEM_H, ad = Math.abs(d);
+      var sc = Math.max(0.80, 1 - ad * 0.085), op = Math.max(0.32, 1 - ad * 0.23);
+      var rot = Math.max(-48, Math.min(48, d * 18));
+      items[i].style.transform = 'perspective(240px) rotateX(' + rot + 'deg) scale(' + sc + ')';
+      items[i].style.opacity = op.toFixed(3);
+      items[i].classList.toggle('active', i === idx);
+    }
+    var rd = document.getElementById('wh-readout');
+    if (rd && opts[idx]) rd.textContent = opts[idx].label;
+    if (commit && idx !== WHEEL_LAST_IDX && opts[idx]) {
+      WHEEL_LAST_IDX = idx;
+      meta.set(opts[idx].val);
+    }
+  }
+  function scrollWheelToIndex(idx, smooth) {
+    var drum = document.getElementById('wh-drum'); if (!drum || !ACTIVE_WHEEL_KIND) return;
+    var opts = WHEEL_META[ACTIVE_WHEEL_KIND].opts();
+    var clamped = Math.max(0, Math.min(opts.length - 1, idx));
+    drum.scrollTo({ top: clamped * WHEEL_ITEM_H, behavior: smooth ? 'smooth' : 'auto' });
+    if (!smooth) updateWheelPhysics(drum, false);
+  }
+  function closeWheel() {
+    var p = document.getElementById('global-wheel-popover'); if (p) p.classList.remove('open');
+    document.querySelectorAll('.roller-trigger.open').forEach(function(b) { b.classList.remove('open'); });
+    ACTIVE_WHEEL_KIND = null;
+  }
+  function openWheel(kind, btn, ev) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    var pop = getWheelEl();
+    if (ACTIVE_WHEEL_KIND === kind && pop.classList.contains('open')) { closeWheel(); return; }
+    document.querySelectorAll('.roller-trigger.open').forEach(function(b) { b.classList.remove('open'); });
+    var meta = WHEEL_META[kind]; if (!meta) return;
+    ACTIVE_WHEEL_KIND = kind;
+    var opts = meta.opts(), cur = meta.get();
+    var startIdx = Math.max(0, opts.findIndex(function(o) { return o.val === cur; }));
+    WHEEL_LAST_IDX = startIdx;
+    document.getElementById('wh-title').textContent = meta.title;
+    document.getElementById('wh-readout').textContent = opts[startIdx] ? opts[startIdx].label : '';
+    var drum = document.getElementById('wh-drum');
+    drum.innerHTML = opts.map(function(o, i) {
+      return '<div class="wheel-item' + (i === startIdx ? ' active' : '') + '" onclick="scrollWheelToIndex(' + i + ', true)">' + escapeHtml(o.full) + '</div>';
+    }).join('');
+    var r = btn.getBoundingClientRect(), popW = 212, popH = 270;
+    var left = Math.max(12, Math.min(window.innerWidth - popW - 12, r.right - popW));
+    var top = (r.bottom + 8 + popH > window.innerHeight - 12) ? Math.max(12, r.top - popH - 8) : (r.bottom + 8);
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    btn.classList.add('open'); pop.classList.add('open');
+    WHEEL_IGNORE_SCROLL = true;
+    drum.scrollTop = startIdx * WHEEL_ITEM_H;
+    updateWheelPhysics(drum, false);
+    setTimeout(function() { WHEEL_IGNORE_SCROLL = false; try { drum.focus({ preventScroll: true }); } catch (e) {} }, 60);
+  }
+  function setRollingAvg(key, win) {
+    ROLL_AVG[key] = win;
+    if (key === 'mc') {
+      updateAvgTrigger('btn-mc-roller', 'lbl-mc-roller', win);
+      updateAvgTrigger('btn-fv-mc-avg', 'lbl-fv-mc-avg', win);
+      renderMonthlyChangeChart();
+      if (CURRENT_FULLVIEW_TYPE === 'monthlyChange' && document.getElementById('chart-fullview-backdrop').classList.contains('open')) {
+        buildFullViewChart(document.getElementById('chart-fullview-canvas'));
+      }
+    } else if (key === 'ym') {
+      updateAvgTrigger('btn-ym-avg', 'lbl-ym-avg', win);
+      renderYearMonthlyChart();
+    }
+  }
+  function setChartRange(r) {
+    CHART_RANGE = r;
+    var opt = RANGE_OPTS.find(function(o) { return o.val === r; }) || RANGE_OPTS[0];
+    ['lbl-rng-roller', 'lbl-fv-range'].forEach(function(id) { var el = document.getElementById(id); if (el) el.textContent = opt.label; });
+    ['btn-rng-roller', 'btn-fv-range'].forEach(function(id) { var el = document.getElementById(id); if (el) el.classList.toggle('avg-active', r > 0); });
+    renderTrajectoryChart();
+    if (CURRENT_FULLVIEW_TYPE === 'networth' && document.getElementById('chart-fullview-backdrop').classList.contains('open')) {
+      buildFullViewChart(document.getElementById('chart-fullview-canvas'));
+    }
+  }
+
+  /* === Override loadStateData & Hero + Dashboard === */
+  function loadStateData(data) {
+    APP_STATE = data;
+    LOANS = Array.isArray(data.loans) ? data.loans.slice() : [];
+    var loader = document.getElementById('app-loading-screen');
+    if (loader) {
+      loader.classList.add('fade-out');
+      setTimeout(function() { if (loader.parentNode) loader.parentNode.removeChild(loader); }, 500);
+    }
+    if (data.summary && data.summary.avgRecentMonthly) {
+      var simSlider = document.getElementById('sim-monthly');
+      if (simSlider) simSlider.value = Math.min(300000, Math.max(10000, Math.round(data.summary.avgRecentMonthly / 5000) * 5000));
+    }
+    try { renderDashboard(data); } catch (e) { console.error('renderDashboard:', e); }
+    try { renderYearlyView(data); } catch (e) { console.error('renderYearlyView:', e); }
+    try { renderLoansView(); } catch (e) { console.error('renderLoansView:', e); }
+    try { runYearSimulator(); } catch (e) { console.error('runYearSimulator:', e); }
+    try { renderMilestones(); } catch (e) { console.error('renderMilestones:', e); }
+    try { initFormDefaults(data); } catch (e) { console.error('initFormDefaults:', e); }
+    try { renderHistory(data); } catch (e) { console.error('renderHistory:', e); }
+    scrollTimelineChartsToLatest();
+    setTimeout(function() { syncAllGliders(false); syncAllSegmentGliders(false); }, 60);
+  }
+  function setHeroMode(m) {
+    HERO_MODE = m;
+    ['net','assets','loans'].forEach(function(k) { var b = document.getElementById('btn-hero-' + k); if (b) b.classList.toggle('active', k === m); });
+    repositionSegmentGlider(document.getElementById('btn-hero-' + m), true);
+    renderHero();
+  }
+  function renderHero() {
+    if (!APP_STATE) return;
+    var s = APP_STATE.summary, ls = getLoanSummaryClient();
+    var lbl = HERO_MODE === 'net' ? 'True Net Worth (Assets − Loans)' : HERO_MODE === 'assets' ? 'Total Gross Assets' : 'Total Active Loans';
+    var val = HERO_MODE === 'net' ? (s.netWorth - ls.debt) : HERO_MODE === 'assets' ? s.netWorth : ls.debt;
+    var eye = document.getElementById('hero-eyebrow-text'); if (eye) eye.innerText = lbl;
+    var hn = document.getElementById('hero-networth');
+    if (hn) { hn.innerText = formatIndian(val, false); hn.style.color = HERO_MODE === 'loans' ? 'var(--rose-bright)' : '#FFFFFF'; }
+    var sum = Math.max(1, s.netWorth + ls.debt);
+    var ba = document.getElementById('hero-bridge-assets'), bl = document.getElementById('hero-bridge-loans');
+    if (ba) ba.style.width = ((s.netWorth / sum) * 100) + '%';
+    if (bl) bl.style.width = ((ls.debt / sum) * 100) + '%';
+    var bra = document.getElementById('hero-br-assets'); if (bra) bra.innerText = formatCompactLakhs(s.netWorth);
+    var brl = document.getElementById('hero-br-loans'); if (brl) brl.innerText = '-' + formatCompactLakhs(ls.debt);
+    var bro = document.getElementById('hero-br-owned'); if (bro) bro.innerText = Math.max(0, 100 - (ls.debt / Math.max(1, s.netWorth)) * 100).toFixed(0) + '%';
+    var brf = document.getElementById('hero-br-free'); if (brf) brf.innerText = ls.debt > 0 ? ('Debt-free ' + ls.free) : '100% Debt-Free';
+    var badge = document.getElementById('nav-loan-badge'); if (badge) badge.innerText = ls.active;
+  }
+  function renderDashboard(data) {
+    data = data || APP_STATE; if (!data) return;
+    var s = data.summary, ls = getLoanSummaryClient();
+    renderHero();
+    var cBadge = document.getElementById('hero-change-badge');
+    var sign = s.monthlyChange >= 0 ? '+' : '';
+    var mPctStr = (s.monthlyChangePct >= 0 ? '+' : '') + (s.monthlyChangePct || 0).toFixed(2) + '%';
+    if (cBadge) { cBadge.innerText = sign + formatIndian(s.monthlyChange, false) + ' (' + mPctStr + ') this month'; cBadge.className = 'glow-badge ' + (s.monthlyChange >= 0 ? 'positive' : 'negative'); }
+    var ytdBadge = document.getElementById('hero-ytd-badge');
+    if (ytdBadge) {
+      var curYear = data.latest ? parseIsoMonth(data.latest.monthIso).year : new Date().getFullYear();
+      ytdBadge.innerText = (s.ytdAdded >= 0 ? '+' : '') + formatIndian(s.ytdAdded, false) + ' (' + (s.ytdPct >= 0 ? '+' : '') + s.ytdPct.toFixed(2) + '%) in ' + curYear;
+      ytdBadge.className = 'glow-badge ' + (s.ytdAdded >= 0 ? 'positive' : 'negative');
+    }
+    var yoyBadge = document.getElementById('hero-yoy-badge');
+    if (yoyBadge) {
+      yoyBadge.innerText = (s.yoyAdded >= 0 ? '+' : '') + formatIndian(s.yoyAdded, false) + ' (' + (s.yoyPct >= 0 ? '+' : '') + s.yoyPct.toFixed(2) + '%) past 1 year';
+      yoyBadge.className = 'glow-badge ' + (s.yoyAdded >= 0 ? 'positive' : 'negative');
+    }
+    if (data.latest) document.getElementById('hero-latest-month').innerText = 'Snapshot: ' + formatMonthLabel(data.latest.monthIso);
+    [['market', s.marketWealth, s.marketShare, s.marketChange, s.marketChangePct], ['bank', s.bankBalance, s.bankShare, s.bankChange, s.bankChangePct], ['epf', s.epf, s.epfShare, s.epfChange, s.epfChangePct]].forEach(function(it) {
+      document.getElementById('kpi-' + it[0]).innerText = formatIndian(it[1], false);
+      document.getElementById('kpi-' + it[0] + '-pct').innerText = it[2];
+      document.getElementById('bar-' + it[0]).style.width = it[2];
+      var ce = document.getElementById('kpi-' + it[0] + '-change');
+      if (ce) { ce.innerText = (it[3] >= 0 ? '+' : '') + formatCompactLakhs(it[3]) + ' (' + (it[4] >= 0 ? '+' : '') + it[4].toFixed(1) + '%)'; ce.style.color = it[3] >= 0 ? 'var(--emerald-bright)' : 'var(--coral-bright)'; }
+    });
+    var kl = document.getElementById('kpi-loans'); if (kl) kl.innerText = formatIndian(ls.debt, false);
+    var bl = document.getElementById('bar-loans'); if (bl) bl.style.width = ls.paidPct + '%';
+    var ka = document.getElementById('kpi-loans-apr'); if (ka) ka.innerText = ls.apr.toFixed(2) + '% APR';
+    var kp = document.getElementById('kpi-loans-paid'); if (kp) kp.innerText = ls.paidPct.toFixed(0) + '% paid';
+    var kc = document.getElementById('kpi-change');
+    if (kc) { kc.innerText = sign + formatIndian(s.monthlyChange, false); kc.style.color = s.monthlyChange >= 0 ? 'var(--emerald-bright)' : 'var(--coral-bright)'; }
+    var kcp = document.getElementById('kpi-change-pct'); if (kcp) kcp.innerText = '+' + formatCompactLakhs(ls.prinNow) + ' EMI prin';
+    var kap = document.getElementById('kpi-avg-pace'); if (kap) kap.innerText = 'Avg: ' + formatCompactLakhs(s.avgRecentMonthly);
+    renderTrajectoryChart(); renderAllocationChart(); renderReactionChart(); renderMonthlyChangeChart();
+  }
+
+  /* === 4 UPGRADED DASHBOARD CHARTS (with zoom + Full-Screen parity) === */
+  function setTrajectoryMode(mode) {
+    TRAJECTORY_MODE = mode;
+    ['stacked','total','netdebt','mix'].forEach(function(k) { var b = document.getElementById('btn-mode-' + k); if (b) b.classList.toggle('active', k === mode); });
+    repositionSegmentGlider(document.getElementById('btn-mode-' + mode), true);
+    renderTrajectoryChart();
+  }
+  function renderTrajectoryChart(cid, keyOverride, modeOverride) {
+    if (!APP_STATE) return;
+    var isFV = Boolean(cid && cid !== 'chart-networth');
+    var canvas = document.getElementById(cid || 'chart-networth'); if (!canvas) return;
+    var cd = APP_STATE.chartData, mode = modeOverride || TRAJECTORY_MODE;
+    var sl = CHART_RANGE > 0 ? Math.max(0, cd.labels.length - CHART_RANGE) : 0;
+    var labels = cd.labels.slice(sl), nw = cd.netWorth.slice(sl), mkt = cd.market.slice(sl), bnk = cd.bank.slice(sl), epf = cd.epf.slice(sl);
+    var debtAll = cd.debt || nw.map(function() { return 0; });
+    var tnAll = cd.trueNet || nw;
+    var mfAll = cd.mf || mkt, bullAll = cd.bullion || nw.map(function() { return 0; });
+    var debt = debtAll.slice(sl), tn = tnAll.slice(sl), mf = mfAll.slice(sl), bull = bullAll.slice(sl);
+    function toPct(arr) { return arr.map(function(v, i) { return Number((((Number(v) || 0) / Math.max(1, nw[i])) * 100).toFixed(1)); }); }
+    var mfPct = toPct(mf), bullPct = toPct(bull), bnkPct = toPct(bnk), epfPct = toPct(epf);
+    var strip = document.getElementById('traj-kpi-strip');
+    if (strip && !isFV && labels.length) {
+      var last = labels.length - 1;
+      strip.innerHTML = mode === 'netdebt'
+        ? '<span class="chart-kpi-pill">Assets <b>' + formatCompactLakhs(nw[last]) + '</b></span><span class="chart-kpi-pill">Loans <b style="color:var(--rose-bright)">-' + formatCompactLakhs(debt[last]) + '</b></span><span class="chart-kpi-pill">True Net <b style="color:var(--cyan-core)">' + formatCompactLakhs(tn[last]) + '</b></span>'
+        : mode === 'mix'
+        ? '<span class="chart-kpi-pill">MF <b style="color:#34D399">' + mfPct[last].toFixed(0) + '%</b></span><span class="chart-kpi-pill">Au/Ag <b style="color:#FACC15">' + bullPct[last].toFixed(0) + '%</b></span><span class="chart-kpi-pill">Bank <b style="color:#FBBF24">' + bnkPct[last].toFixed(0) + '%</b></span><span class="chart-kpi-pill">EPF <b style="color:#C084FC">' + epfPct[last].toFixed(0) + '%</b></span>'
+        : '<span class="chart-kpi-pill">Low <b>' + formatCompactLakhs(Math.min.apply(null, nw)) + '</b></span><span class="chart-kpi-pill">Peak <b style="color:var(--emerald-bright)">' + formatCompactLakhs(Math.max.apply(null, nw)) + '</b></span>';
+    }
+    var isMix = mode === 'mix', stacked = (mode === 'stacked' || isMix);
+    var ds = isMix ? [
+      { label:'Mutual Funds', tooltipFormat:'pctShare', rawVals:mf, data:mfPct, borderColor:'#10B981', backgroundColor:'rgba(16,185,129,0.40)', fill:true, borderWidth:1.8, tension:0.25, pointRadius:0 },
+      { label:'Gold & Silver', tooltipFormat:'pctShare', rawVals:bull, data:bullPct, borderColor:'#FACC15', backgroundColor:'rgba(250,204,21,0.34)', fill:true, borderWidth:1.8, tension:0.25, pointRadius:0 },
+      { label:'Bank & FDs', tooltipFormat:'pctShare', rawVals:bnk, data:bnkPct, borderColor:'#FBBF24', backgroundColor:'rgba(245,158,11,0.30)', fill:true, borderWidth:1.8, tension:0.25, pointRadius:0 },
+      { label:'EPF Balance', tooltipFormat:'pctShare', rawVals:epf, data:epfPct, borderColor:'#C084FC', backgroundColor:'rgba(168,85,247,0.34)', fill:true, borderWidth:1.8, tension:0.25, pointRadius:0 }
+    ] : mode === 'netdebt' ? [
+      { label:'Gross Assets', tooltipFormat:'currency', data:nw, borderColor:'#34D399', backgroundColor:'rgba(52,211,153,0.14)', fill:true, borderWidth:2.3, pointRadius:0 },
+      { label:'Active Loans', tooltipFormat:'currency', data:debt, borderColor:'#FB7185', borderWidth:2.1, fill:false, pointRadius:0 },
+      { label:'True Net Worth', tooltipFormat:'currency', data:tn, borderColor:'#38BDF8', backgroundColor:'rgba(56,189,248,0.14)', fill:true, borderWidth:2.7, pointRadius:0 }
+    ] : mode === 'stacked' ? [
+      { label:'Market Investments', tooltipFormat:'currency', data:mkt, borderColor:'#34D399', backgroundColor:'rgba(16,185,129,0.32)', fill:true, borderWidth:2, pointRadius:0 },
+      { label:'Bank & Fixed Deposits', tooltipFormat:'currency', data:bnk, borderColor:'#FBBF24', backgroundColor:'rgba(245,158,11,0.28)', fill:true, borderWidth:2, pointRadius:0 },
+      { label:'EPF Balance', tooltipFormat:'currency', data:epf, borderColor:'#C084FC', backgroundColor:'rgba(168,85,247,0.28)', fill:true, borderWidth:2, pointRadius:0 }
+    ] : [
+      { label:'Gross Assets', tooltipFormat:'currency', data:nw, borderColor:'#38BDF8', backgroundColor:'rgba(56,189,248,0.18)', fill:true, borderWidth:2.8, pointRadius:0, pointHoverRadius:5 }
+    ];
+    if (!isFV && CHART_NETWORTH) CHART_NETWORTH.destroy();
+    var yScale = { stacked: stacked, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#38BDF8', callback: isMix ? function(v) { return Math.round(v) + '%'; } : function(v) { return formatCompactLakhs(v); } } };
+    if (isMix) { yScale.min = 0; yScale.max = 100; }
+    var ch = new Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: { labels: labels, datasets: ds },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: stacked || mode === 'netdebt', labels: { color: '#CBD5E1', boxWidth: 12 } }, tooltip: getLiquidGlassTooltipConfig(), zoom: getChartZoomConfig(labels) },
+        scales: { x: { grid: { display: false }, ticks: { color: '#64748B', maxTicksLimit: isFV ? 16 : 8 } }, y: yScale }
+      }
+    });
+    attachChartZoomReset(canvas, ch);
+    if (isFV) CHART_FULLVIEW = ch; else CHART_NETWORTH = ch;
+    return ch;
+  }
+
+  function setAllocMode(m) {
+    ALLOC_MODE = m;
+    ['accounts','pillars'].forEach(function(k) { var b = document.getElementById('btn-alloc-' + k); if (b) b.classList.toggle('active', k === m); });
+    repositionSegmentGlider(document.getElementById('btn-alloc-' + m), true);
+    renderAllocationChart();
+  }
+  function renderAllocationChart() {
+    if (!APP_STATE || !APP_STATE.latest) return;
+    var canvas = document.getElementById('chart-allocation'); if (!canvas) return;
+    if (CHART_ALLOCATION) CHART_ALLOCATION.destroy();
+    var l = APP_STATE.latest, isPillars = (ALLOC_MODE === 'pillars');
+    var items = isPillars
+      ? [['Market', l.total_market, '#10B981'], ['Bank & FDs', l.total_bank, '#F59E0B'], ['EPF Balance', l.epf, '#A855F7']]
+      : [['Mutual Funds', l.mf, '#10B981'], ['Fixed Deposits', l.hdfc_dep + l.sbi_dep, '#F59E0B'], ['EPF Balance', l.epf, '#A855F7'], ['SBI PPF', l.sbi_ppf, '#38BDF8'], ['Gold', l.gold, '#FACC15'], ['Silver', l.silver, '#94A3B8'], ['Bank Savings', l.hdfc_sav + l.sbi_sav, '#EC4899']];
+    var sub = document.getElementById('alloc-subtitle');
+    if (sub) sub.textContent = isPillars ? 'Hover a slice for exact share · 3 core pillars' : 'Hover a slice for exact share · 7 groups';
+    var total = items.reduce(function(s, it) { return s + it[1]; }, 0) || 1;
+    var centerPlugin = {
+      id: 'centerTotal',
+      afterDraw: function(chart) {
+        var ctx = chart.ctx, ca = chart.chartArea; if (!ca || !ca.right) return;
+        var cx = (ca.left + ca.right) / 2, cy = (ca.top + ca.bottom) / 2;
+        var active = chart.getActiveElements ? chart.getActiveElements() : [];
+        ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        if (active.length) {
+          var it = items[active[0].index];
+          ctx.fillStyle = '#94A3B8'; ctx.font = '700 9.5px "Plus Jakarta Sans", sans-serif'; ctx.fillText(it[0].toUpperCase(), cx, cy - 17);
+          ctx.fillStyle = it[2]; ctx.font = '800 17px "Plus Jakarta Sans", sans-serif'; ctx.fillText(formatCompactLakhs(it[1]), cx, cy + 2);
+          ctx.fillStyle = '#E2E8F0'; ctx.font = '700 11px "Plus Jakarta Sans", sans-serif'; ctx.fillText(((it[1] / total) * 100).toFixed(1) + '%', cx, cy + 20);
+        } else {
+          ctx.fillStyle = '#94A3B8'; ctx.font = '700 10px "Plus Jakarta Sans", sans-serif'; ctx.fillText('GROSS', cx, cy - 14);
+          ctx.fillStyle = '#FFFFFF'; ctx.font = '800 17px "Plus Jakarta Sans", sans-serif'; ctx.fillText(formatCompactLakhs(l.net_worth), cx, cy + 5);
+          ctx.fillStyle = '#64748B'; ctx.font = '600 10px "Plus Jakarta Sans", sans-serif'; ctx.fillText(isPillars ? '3 pillars' : '7 groups', cx, cy + 22);
+        }
+        ctx.restore();
+      }
+    };
+    CHART_ALLOCATION = new Chart(canvas.getContext('2d'), {
+      type: 'doughnut',
+      plugins: [centerPlugin],
+      data: { labels: items.map(function(i) { return i[0]; }), datasets: [{ tooltipFormat: 'donutShare', data: items.map(function(i) { return i[1]; }), backgroundColor: items.map(function(i) { return i[2]; }), borderColor: '#060A13', borderWidth: 3, hoverOffset: 8 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '72%', plugins: { legend: { position: 'bottom', labels: { color: '#CBD5E1', boxWidth: 10, padding: 10, font: { size: 10.5 } } }, tooltip: getLiquidGlassTooltipConfig() } }
+    });
+  }
+
+  function setReactionFilter(m) {
+    REACTION_FILTER = m;
+    ['mf','gold','silver','bank'].forEach(function(k) { var b = document.getElementById('btn-react-' + k); if (b) b.classList.toggle('active', k === m); });
+    repositionSegmentGlider(document.getElementById('btn-react-' + m), true);
+    renderReactionChart();
+  }
+  function setReactionScale(s) {
+    REACTION_SCALE = s;
+    ['raw','pct'].forEach(function(k) { var b = document.getElementById('btn-rx-' + k); if (b) b.classList.toggle('active', k === s); });
+    repositionSegmentGlider(document.getElementById('btn-rx-' + s), true);
+    renderReactionChart();
+  }
+  function renderReactionChart(cid, modeOverride, scaleOverride) {
+    if (!APP_STATE) return;
+    var isFV = Boolean(cid && cid !== 'chart-reaction');
+    var canvas = document.getElementById(cid || 'chart-reaction'); if (!canvas) return;
+    var rx = APP_STATE.chartData.reaction, mode = modeOverride || REACTION_FILTER, isPct = (scaleOverride || REACTION_SCALE) === 'pct';
+    var map = {
+      mf:     [['Nifty 50 Benchmark', rx.niftyRaw, '#10B981', 'points'], ['My Mutual Funds', rx.mfRaw, '#10B981', 'currency']],
+      gold:   [['Gold Rate (₹/10g)', rx.goldBenchRaw, '#FACC15', 'goldRate'], ['My Gold Holdings', rx.goldHoldingRaw, '#FACC15', 'currency']],
+      silver: [['Silver Rate (₹/kg)', rx.silverBenchRaw, '#E2E8F0', 'silverRate'], ['My Silver Holdings', rx.silverHoldingRaw, '#E2E8F0', 'currency']],
+      bank:   [['RBI Repo Rate (%)', rx.repoRaw, '#F59E0B', 'repoRate'], ['Bank & Fixed Deposits', rx.bankRaw, '#F59E0B', 'currency']]
+    };
+    var cfg = map[mode] || map.mf, col = cfg[1][2];
+    function toRel(arr) {
+      var b = Number(arr[0]);
+      if (!b) { for (var j = 1; j < arr.length; j++) { if (Number(arr[j]) > 0) { b = Number(arr[j]); break; } } }
+      b = b || 1;
+      return arr.map(function(v) { return Number((((Number(v) - b) / Math.abs(b)) * 100).toFixed(2)); });
+    }
+    var strip = document.getElementById('rx-kpi-strip');
+    if (strip && !isFV) {
+      if (isPct && rx.labels.length) {
+        var hChg = toRel(cfg[1][1]).slice(-1)[0] || 0, bChg = toRel(cfg[0][1]).slice(-1)[0] || 0;
+        strip.style.display = 'flex';
+        strip.innerHTML = '<span class="chart-kpi-pill">Since ' + rx.labels[0] + ':</span><span class="chart-kpi-pill">' + cfg[1][0] + ' <b style="color:' + col + '">' + (hChg >= 0 ? '+' : '') + hChg.toFixed(1) + '%</b></span><span class="chart-kpi-pill">' + cfg[0][0] + ' <b style="color:' + hexToRgba(col, 0.85) + '">' + (bChg >= 0 ? '+' : '') + bChg.toFixed(1) + '%</b></span>';
+      } else { strip.style.display = 'none'; strip.innerHTML = ''; }
+    }
+    var ds = isPct ? [
+      { label: cfg[0][0], data: toRel(cfg[0][1]), rawVals: cfg[0][1], rawFormat: cfg[0][3], borderColor: hexToRgba(col, 0.40), tooltipFormat: 'signedPct', borderWidth: 1.6, fill: false, pointRadius: 0, yAxisID: 'yShared' },
+      { label: cfg[1][0], data: toRel(cfg[1][1]), rawVals: cfg[1][1], rawFormat: cfg[1][3], borderColor: col, tooltipFormat: 'signedPct', backgroundColor: hexToRgba(col, 0.14), fill: true, borderWidth: 2.6, pointRadius: 2.5, pointBackgroundColor: col, yAxisID: 'yShared' }
+    ] : [
+      { label: cfg[0][0], data: cfg[0][1], borderColor: hexToRgba(col, 0.36), tooltipFormat: cfg[0][3], borderWidth: 1.5, fill: false, pointRadius: 0, yAxisID: 'yLeft' },
+      { label: cfg[1][0], data: cfg[1][1], borderColor: col, tooltipFormat: cfg[1][3], backgroundColor: hexToRgba(col, 0.14), fill: true, borderWidth: 2.6, pointRadius: 2.8, pointBackgroundColor: col, yAxisID: 'yRight' }
+    ];
+    var scales = isPct
+      ? { x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748B', maxTicksLimit: isFV ? 16 : 10 } }, yShared: { position: 'left', grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: col, callback: function(v) { return (v > 0 ? '+' : '') + Math.round(v) + '%'; } } } }
+      : { x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748B', maxTicksLimit: isFV ? 16 : 10 } }, yLeft: { position: 'left', grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: hexToRgba(col, 0.6) } }, yRight: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: col, callback: function(v) { return formatCompactLakhs(v); } } } };
+    if (!isFV && CHART_REACTION) CHART_REACTION.destroy();
+    var ch = new Chart(canvas.getContext('2d'), {
+      type: 'line', plugins: isPct ? [zeroBaselinePlugin] : [],
+      data: { labels: rx.labels, datasets: ds },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { color: '#CBD5E1', boxWidth: 12 } }, tooltip: getLiquidGlassTooltipConfig(), zoom: getChartZoomConfig(rx.labels) }, scales: scales }
+    });
+    attachChartZoomReset(canvas, ch);
+    if (isFV) CHART_FULLVIEW = ch; else CHART_REACTION = ch;
+    return ch;
+  }
+
+  function setMcUnit(u) {
+    MC_UNIT = u;
+    ['inr','pct'].forEach(function(k) { var b = document.getElementById('btn-mc-' + k); if (b) b.classList.toggle('active', k === u); });
+    repositionSegmentGlider(document.getElementById('btn-mc-' + u), true);
+    renderMonthlyChangeChart();
+  }
+  function renderMonthlyChangeChart(cid, unitOverride) {
+    if (!APP_STATE) return;
+    var isFV = Boolean(cid && cid !== 'chart-monthly-change');
+    var canvas = document.getElementById(cid || 'chart-monthly-change'); if (!canvas) return;
+    var cd = APP_STATE.chartData, isPct = (unitOverride || MC_UNIT) === 'pct';
+    var pctAll = cd.monthlyChangePct || APP_STATE.records.map(function(r) { return r.monthlyChangePct || 0; });
+    var vals = (isPct ? pctAll : cd.monthlyChange).slice(1), lbls = cd.labels.slice(1), rawInr = cd.monthlyChange.slice(1), win = ROLL_AVG.mc;
+    function fmtVal(v) { return isPct ? ((v > 0 ? '+' : '') + Number(v).toFixed(1) + '%') : formatCompactLakhs(v); }
+    var avgRaw = vals.reduce(function(a, b) { return a + (Number(b) || 0); }, 0) / Math.max(1, vals.length);
+    var avg = isPct ? Number(avgRaw.toFixed(1)) : Math.round(avgRaw);
+    var best = vals.length ? Math.max.apply(null, vals) : 0;
+    var winPct = Math.round((vals.filter(function(v) { return v >= 0; }).length / Math.max(1, vals.length)) * 100);
+    var strip = document.getElementById('mc-kpi-strip');
+    if (strip && !isFV) {
+      var rAvgLast = win > 0 ? (calcRollingAvg(vals, win, isPct ? 2 : 0).slice(-1)[0] || 0) : 0;
+      var rAvgPill = win > 0 ? '<span class="chart-kpi-pill">' + win + 'M Avg <b style="color:var(--cyan-core)">' + fmtVal(rAvgLast) + '</b></span>' : '';
+      strip.innerHTML = rAvgPill + '<span class="chart-kpi-pill">Overall Avg <b>' + fmtVal(avg) + '</b></span><span class="chart-kpi-pill">Best <b style="color:var(--cyan-core)">' + fmtVal(best) + '</b></span><span class="chart-kpi-pill">Positive <b style="color:var(--emerald-bright)">' + winPct + '%</b></span>';
+    }
+    var cols = vals.map(function(v) { return v === best ? '#38BDF8' : v >= 0 ? '#34D399' : '#FB7185'; });
+    var mainDs = {
+      type: 'line', label: isPct ? 'MoM Growth %' : 'Monthly Added',
+      tooltipFormat: isPct ? 'signedPct' : 'signedCurrency',
+      data: vals, borderColor: '#34D399',
+      fill: { target: 'origin', above: 'rgba(52,211,153,0.16)', below: 'rgba(251,113,133,0.20)' },
+      borderWidth: 2.5, tension: 0.36, pointRadius: 3.5, pointHoverRadius: 6,
+      pointBackgroundColor: cols, pointBorderColor: '#060A13', pointBorderWidth: 1.5
+    };
+    if (isPct) { mainDs.rawVals = rawInr; mainDs.rawFormat = 'currency'; }
+    var ds = [mainDs];
+    if (win > 0) ds.push(makeRollingAvgLine(isPct ? 'MoM %' : 'Added', vals, '#34D399', win, isPct ? 'signedPct' : 'signedCurrency'));
+    if (!isFV && CHART_MONTHLY_CHANGE) CHART_MONTHLY_CHANGE.destroy();
+    var ch = new Chart(canvas.getContext('2d'), {
+      type: 'line', plugins: [zeroBaselinePlugin],
+      data: { labels: lbls, datasets: ds },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: true, labels: { color: '#CBD5E1', boxWidth: 10, font: { size: 10.5 }, filter: function(i) { return i.text.indexOf('Avg ·') === -1; } } }, tooltip: getLiquidGlassTooltipConfig(), zoom: getChartZoomConfig(lbls) }, scales: { x: { grid: { display: false }, ticks: { color: '#64748B', maxTicksLimit: isFV ? 18 : 10 } }, y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#38BDF8', callback: isPct ? function(v) { return (v > 0 ? '+' : '') + Number(v).toFixed(0) + '%'; } : function(v) { return formatCompactLakhs(v); } } } } }
+    });
+    attachChartZoomReset(canvas, ch);
+    if (isFV) CHART_FULLVIEW = ch; else CHART_MONTHLY_CHANGE = ch;
+    return ch;
+  }
+
+  /* === FULL SCREEN PARITY (Duration / Raw|% / Rolling Avg 2M-12M) === */
+  function openChartFullView(chartType, subFilter) {
+    if (!APP_STATE) { showToast('Loading portfolio data...'); return; }
+    CURRENT_FULLVIEW_TYPE = chartType;
+    FULLVIEW_SUB_FILTER = subFilter || (chartType === 'networth' ? TRAJECTORY_MODE : chartType === 'reaction' ? REACTION_FILTER : MC_UNIT);
+    var title = document.getElementById('fullview-title');
+    if (title) title.innerText = chartType === 'networth' ? 'Wealth Growth & Asset Layers' : chartType === 'reaction' ? 'Investment Trajectory vs Market Benchmarks' : 'Monthly Wealth Added';
+    var opts = chartType === 'networth'
+      ? [['stacked','Stacked'],['total','Total'],['netdebt','Net vs Loans'],['mix','Mix %']]
+      : chartType === 'reaction'
+      ? [['mf','MF / Nifty'],['gold','Gold'],['silver','Silver'],['bank','Bank / Repo']]
+      : [['inr','₹ Added'],['pct','% MoM']];
+    var rngOpt = RANGE_OPTS.find(function(o) { return o.val === CHART_RANGE; }) || RANGE_OPTS[0];
+    var extraCtrl = chartType === 'networth'
+      ? '<button type="button" class="roller-trigger' + (CHART_RANGE > 0 ? ' avg-active' : '') + '" id="btn-fv-range" onclick="openWheel(\'range\', this, event)"><span class="rt-k">Duration:</span><span class="rt-v" id="lbl-fv-range">' + rngOpt.label + '</span><span style="opacity:0.65;">▾</span></button>'
+      : chartType === 'reaction'
+      ? '<div class="segment-well" id="fv-rx-scale-well"><button type="button" class="segment-btn' + (REACTION_SCALE === 'raw' ? ' active' : '') + '" onclick="setReactionScaleFV(\'raw\', this)">Raw</button><button type="button" class="segment-btn' + (REACTION_SCALE === 'pct' ? ' active' : '') + '" onclick="setReactionScaleFV(\'pct\', this)">%</button></div>'
+      : '<button type="button" class="roller-trigger' + (ROLL_AVG.mc > 0 ? ' avg-active' : '') + '" id="btn-fv-mc-avg" onclick="openWheel(\'mcavg\', this, event)"><span class="rt-k">Avg:</span><span class="rt-v" id="lbl-fv-mc-avg">' + (ROLL_AVG.mc > 0 ? (ROLL_AVG.mc + 'M') : 'Off') + '</span><span style="opacity:0.65;">▾</span></button>';
+    var controls = document.getElementById('fullview-header-controls');
+    if (controls) {
+      controls.innerHTML = '<div class="segment-well">' + opts.map(function(o) {
+        return '<button type="button" class="segment-btn' + (FULLVIEW_SUB_FILTER === o[0] ? ' active' : '') + '" data-val="' + o[0] + '" onclick="handleFullViewFilterClick(this)">' + o[1] + '</button>';
+      }).join('') + '</div>' + extraCtrl;
+    }
+    var canvas = document.getElementById('chart-fullview-canvas');
+    if (canvas) { canvas.removeAttribute('width'); canvas.removeAttribute('height'); canvas.style.width = ''; canvas.style.height = ''; buildFullViewChart(canvas); }
+    document.getElementById('chart-fullview-backdrop').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(function() {
+      if (controls) controls.querySelectorAll('.segment-well .segment-btn.active').forEach(function(b) { repositionSegmentGlider(b, false); });
+    }, 40);
+  }
+  function setReactionScaleFV(s, btn) {
+    setReactionScale(s);
+    if (btn) { btn.parentElement.querySelectorAll('.segment-btn').forEach(function(b) { b.classList.remove('active'); }); btn.classList.add('active'); repositionSegmentGlider(btn, true); }
+    buildFullViewChart(document.getElementById('chart-fullview-canvas'));
+  }
+  function handleFullViewFilterClick(btn) {
+    if (!btn) return;
+    var well = btn.closest('.segment-well');
+    if (well) { well.querySelectorAll('.segment-btn').forEach(function(b) { b.classList.remove('active'); }); btn.classList.add('active'); repositionSegmentGlider(btn, true); }
+    var val = btn.getAttribute('data-val');
+    FULLVIEW_SUB_FILTER = val;
+    if (CURRENT_FULLVIEW_TYPE === 'networth') setTrajectoryMode(val);
+    else if (CURRENT_FULLVIEW_TYPE === 'reaction') setReactionFilter(val);
+    else if (CURRENT_FULLVIEW_TYPE === 'monthlyChange') setMcUnit(val);
+    buildFullViewChart(document.getElementById('chart-fullview-canvas'));
+  }
+  function buildFullViewChart(canvas) {
+    if (!canvas || !CURRENT_FULLVIEW_TYPE || !APP_STATE) return;
+    if (CHART_FULLVIEW) { try { CHART_FULLVIEW.destroy(); } catch (e) {} CHART_FULLVIEW = null; }
+    if (CURRENT_FULLVIEW_TYPE === 'networth') renderTrajectoryChart('chart-fullview-canvas', 'fv', FULLVIEW_SUB_FILTER);
+    else if (CURRENT_FULLVIEW_TYPE === 'reaction') renderReactionChart('chart-fullview-canvas', FULLVIEW_SUB_FILTER, REACTION_SCALE);
+    else renderMonthlyChangeChart('chart-fullview-canvas', FULLVIEW_SUB_FILTER);
+  }
+  function closeChartFullView() {
+    closeWheel();
+    var backdrop = document.getElementById('chart-fullview-backdrop');
+    if (backdrop) { backdrop.classList.remove('open'); backdrop.classList.remove('landscape-rotated'); }
+    var rb = document.getElementById('btn-fullview-rotate'); if (rb) rb.classList.remove('active');
+    IS_FULLVIEW_ROTATED = false; document.body.style.overflow = '';
+    if (CHART_FULLVIEW) { try { CHART_FULLVIEW.destroy(); } catch (e) {} CHART_FULLVIEW = null; }
+    var c = document.getElementById('fullview-header-controls'); if (c) c.innerHTML = '';
+    CURRENT_FULLVIEW_TYPE = null;
+  }
+
+  /* === YEARLY VIEW + MONTHLY DRILLDOWN (ZERO BAR GRAPHS) === */
+  function openYearMonthlyView(year) { ACTIVE_DRILL_YEAR = String(year); renderYearlyView(APP_STATE); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function closeYearMonthlyView() { ACTIVE_DRILL_YEAR = null; renderYearlyView(APP_STATE); }
+  function setYearMonthlyMode(mode) {
+    YM_CHART_MODE = mode;
+    document.getElementById('btn-ym-net').classList.toggle('active', mode === 'net');
+    document.getElementById('btn-ym-chg').classList.toggle('active', mode === 'chg');
+    repositionSegmentGlider(document.getElementById(mode === 'net' ? 'btn-ym-net' : 'btn-ym-chg'), true);
+    renderYearMonthlyChart();
+  }
+  function renderYearMonthlyChart() {
+    if (!ACTIVE_DRILL_YEAR || !APP_STATE) return;
+    var ys = APP_STATE.yearlySummary.find(function(x) { return x.year === ACTIVE_DRILL_YEAR; }); if (!ys) return;
+    var recs = ys.monthlyRecords || [], win = ROLL_AVG.ym;
+    var lbls = recs.map(function(r) { return V2_MONTHS[parseIsoMonth(r.monthIso).month - 1]; });
+    var allRecs = APP_STATE.records || [], idxSet = {};
+    recs.forEach(function(r) { idxSet[r.monthIso] = true; });
+    function sliceYr(fullArr) {
+      if (win <= 0) return [];
+      var ra = calcRollingAvg(fullArr, win, 0), out = [];
+      for (var i = 0; i < allRecs.length; i++) if (idxSet[allRecs[i].monthIso]) out.push(ra[i]);
+      return out;
+    }
+    var cv = document.getElementById('chart-year-monthly'); if (!cv) return;
+    if (CHART_YM) CHART_YM.destroy();
+    var tEl = document.getElementById('ym-chart-title'), sEl = document.getElementById('ym-chart-sub');
+    if (YM_CHART_MODE === 'chg') {
+      var chgs = recs.map(function(r) { return r.monthlyChange; });
+      if (tEl) tEl.innerText = ACTIVE_DRILL_YEAR + ' Monthly Wealth Added';
+      if (sEl) sEl.innerText = win > 0 ? (win + 'M rolling average (solid faint curve)') : 'Smooth monthly wealth change curve';
+      var ds = [{ label: 'Monthly Change', tooltipFormat: 'signedCurrency', data: chgs, borderColor: '#34D399', fill: { target: 'origin', above: 'rgba(52,211,153,0.16)', below: 'rgba(251,113,133,0.20)' }, borderWidth: 2.6, tension: 0.34, pointRadius: 4.5, pointBackgroundColor: chgs.map(function(v) { return v >= 0 ? '#34D399' : '#FB7185'; }), pointBorderColor: '#060A13', pointBorderWidth: 1.5 }];
+      if (win > 0) { var rDs = makeRollingAvgLine('Change', allRecs.map(function(r) { return r.monthlyChange; }), '#34D399', win, 'signedCurrency'); rDs.data = sliceYr(allRecs.map(function(r) { return r.monthlyChange; })); ds.push(rDs); }
+      CHART_YM = new Chart(cv.getContext('2d'), { type: 'line', plugins: [zeroBaselinePlugin], data: { labels: lbls, datasets: ds }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { color: '#CBD5E1', boxWidth: 12, filter: function(i) { return i.text.indexOf('Avg ·') === -1; } } }, tooltip: getLiquidGlassTooltipConfig() }, scales: { x: { grid: { display: false }, ticks: { color: '#CBD5E1' } }, y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#38BDF8', callback: function(v) { return formatCompactLakhs(v); } } } } } });
+    } else {
+      var assets = recs.map(function(r) { return r.net_worth; }), loans = recs.map(function(r) { return r.debt || 0; }), tn = recs.map(function(r) { return r.trueNet != null ? r.trueNet : (r.net_worth - (r.debt || 0)); });
+      if (tEl) tEl.innerText = ACTIVE_DRILL_YEAR + ' Monthly Assets, Loans & Net Worth';
+      if (sEl) sEl.innerText = win > 0 ? (win + 'M rolling averages (solid faint same-color lines)') : 'Assets, Loans & True Net Worth over the year';
+      var ds2 = [
+        { label: 'Gross Assets', tooltipFormat: 'currency', data: assets, borderColor: '#34D399', backgroundColor: 'rgba(52,211,153,0.10)', fill: true, borderWidth: 2.2, tension: 0.3, pointRadius: 3 },
+        { label: 'Loans', tooltipFormat: 'currency', data: loans, borderColor: '#FB7185', borderWidth: 2, fill: false, pointRadius: 0 },
+        { label: 'True Net Worth', tooltipFormat: 'currency', data: tn, borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.14)', fill: true, borderWidth: 2.8, tension: 0.3, pointRadius: 3.5 }
+      ];
+      if (win > 0) {
+        var allA = allRecs.map(function(r) { return r.net_worth; }), allL = allRecs.map(function(r) { return r.debt || 0; }), allN = allRecs.map(function(r) { return r.trueNet != null ? r.trueNet : (r.net_worth - (r.debt || 0)); });
+        var ra1 = makeRollingAvgLine('Assets', allA, '#34D399', win, 'currency'); ra1.data = sliceYr(allA); ds2.push(ra1);
+        var ra2 = makeRollingAvgLine('Loans', allL, '#FB7185', win, 'currency'); ra2.data = sliceYr(allL); ds2.push(ra2);
+        var ra3 = makeRollingAvgLine('Net Worth', allN, '#38BDF8', win, 'currency'); ra3.data = sliceYr(allN); ds2.push(ra3);
+      }
+      CHART_YM = new Chart(cv.getContext('2d'), { type: 'line', data: { labels: lbls, datasets: ds2 }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { color: '#CBD5E1', boxWidth: 12, filter: function(i) { return i.text.indexOf('Avg ·') === -1; } } }, tooltip: getLiquidGlassTooltipConfig() }, scales: { x: { grid: { display: false }, ticks: { color: '#CBD5E1' } }, y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#38BDF8', callback: function(v) { return formatCompactLakhs(v); } } } } } });
+    }
+  }
+  function renderYearlyView(data) {
+    data = data || APP_STATE; if (!data) return;
+    var ys = data.yearlySummary || [];
+    var ovWrap = document.getElementById('yearly-overview-wrap'), mp = document.getElementById('yearly-monthly-panel');
+    if (ACTIVE_DRILL_YEAR && ys.some(function(y) { return y.year === ACTIVE_DRILL_YEAR; })) {
+      var y = ys.find(function(x) { return x.year === ACTIVE_DRILL_YEAR; });
+      if (ovWrap) ovWrap.style.display = 'none';
+      if (mp) mp.style.display = 'flex';
+      document.getElementById('ym-title').innerText = y.year + ' Monthly View';
+      document.getElementById('ym-sub').innerText = y.monthsLogged + ' months logged · Click any row for full account breakdown';
+      document.getElementById('ym-table-title').innerText = y.year + ' Month-by-Month Breakdown';
+      document.getElementById('ym-year-switcher').innerHTML = ys.slice().reverse().map(function(it) {
+        return '<button type="button" class="segment-btn' + (it.year === y.year ? ' active' : '') + '" onclick="openYearMonthlyView(\'' + it.year + '\')">' + it.year + '</button>';
+      }).join('');
+      var sw = document.querySelector('#ym-year-switcher .segment-btn.active'); if (sw) setTimeout(function() { repositionSegmentGlider(sw, false); }, 20);
+      var cDebt = Number(y.closingDebt) || 0, cTrue = y.closingWealth - cDebt, yrAvg = y.avgMonthlyAdded;
+      document.getElementById('ym-kpis').innerHTML =
+        '<div><div style="font-size:10.5px;color:var(--cyan-core);text-transform:uppercase;font-weight:800;">Closing Net Worth</div><div class="mono-num" style="font-size:20px;font-weight:800;color:var(--cyan-core);margin-top:3px;">' + formatCompactLakhs(cTrue) + '</div><div style="font-size:11px;color:var(--text-muted);">Loans: -' + formatCompactLakhs(cDebt) + '</div></div>' +
+        '<div><div style="font-size:10.5px;color:var(--emerald-bright);text-transform:uppercase;font-weight:800;">Added in ' + y.year + '</div><div class="mono-num" style="font-size:20px;font-weight:800;color:var(--emerald-bright);margin-top:3px;">' + formatCompactLakhs(y.totalAdded) + '</div><div style="font-size:11px;color:var(--text-muted);">' + (y.growthPct >= 0 ? '+' : '') + y.growthPct + '% annual</div></div>' +
+        '<div><div style="font-size:10.5px;color:var(--amber-bright);text-transform:uppercase;font-weight:800;">Avg / Month</div><div class="mono-num" style="font-size:20px;font-weight:800;color:var(--amber-bright);margin-top:3px;">' + formatCompactLakhs(yrAvg) + '</div><div style="font-size:11px;color:var(--text-muted);">' + y.monthsLogged + ' months</div></div>' +
+        '<div><div style="font-size:10.5px;color:var(--violet-bright);text-transform:uppercase;font-weight:800;">Best Month</div><div class="mono-num" style="font-size:20px;font-weight:800;color:#FFF;margin-top:3px;">' + y.bestMonthLabel + '</div><div style="font-size:11px;color:var(--emerald-bright);">' + formatCompactLakhs(y.bestMonthGain) + '</div></div>';
+      document.getElementById('ym-table-body').innerHTML = (y.monthlyRecords || []).slice().reverse().map(function(r) {
+        var vs = r.monthlyChange - yrAvg, rd = Number(r.debt) || 0, rt = r.trueNet != null ? r.trueNet : (r.net_worth - rd);
+        return '<tr class="liquid-table-row" style="cursor:pointer;" onclick="openMonthDetailOverlay(\'' + r.monthIso + '\')">' +
+          '<td style="padding:10px;text-align:left;font-weight:800;color:#FFF;">' + formatMonthLabel(r.monthIso) + '</td>' +
+          '<td style="padding:10px;">' + formatCompactLakhs(r.total_bank) + '</td>' +
+          '<td style="padding:10px;">' + formatCompactLakhs(r.epf) + '</td>' +
+          '<td style="padding:10px;">' + formatCompactLakhs(r.mf) + '</td>' +
+          '<td style="padding:10px;">' + formatCompactLakhs(r.gold + r.silver) + '</td>' +
+          '<td style="padding:10px;color:var(--rose-bright);">-' + formatCompactLakhs(rd) + '</td>' +
+          '<td style="padding:10px;font-weight:800;color:var(--cyan-core);">' + formatCompactLakhs(rt) + '</td>' +
+          '<td style="padding:10px;color:' + (r.monthlyChange >= 0 ? 'var(--emerald-bright)' : 'var(--coral-bright)') + ';font-weight:700;">' + (r.monthlyChange >= 0 ? '+' : '') + formatCompactLakhs(r.monthlyChange) + '</td>' +
+          '<td style="padding:10px;"><span class="glow-badge ' + (vs >= 0 ? 'positive' : 'negative') + '" style="font-size:10px;padding:2px 7px;">' + (vs >= 0 ? '+' : '') + formatCompactLakhs(vs) + '</span></td>' +
+        '</tr>';
+      }).join('');
+      ensureSilkPrismLayers();
+      renderYearMonthlyChart();
+      setTimeout(function() { if (CHART_YM) try { CHART_YM.resize(); } catch (e) {} }, 50);
+      return;
+    }
+    if (ovWrap) ovWrap.style.display = 'flex';
+    if (mp) mp.style.display = 'none';
+    document.getElementById('yearly-cards-container').innerHTML = ys.slice().reverse().map(function(y) {
+      var cDebt = Number(y.closingDebt) || 0;
+      return '<div class="liquid-slab interactive-lift yearly-card" style="cursor:pointer;" onclick="openYearMonthlyView(\'' + y.year + '\')" title="Open ' + y.year + ' monthly view">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span style="font-size:18px;font-weight:800;color:#FFF;">' + y.year + '</span><span class="glow-badge ' + (y.growthPct >= 0 ? 'positive' : 'negative') + '">' + (y.growthPct >= 0 ? '+' : '') + y.growthPct + '% Annual</span></div>' +
+        '<div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;font-weight:700;">True Net Worth (' + y.monthsLogged + ' mos)</div>' +
+        '<div class="mono-num" style="font-size:22px;font-weight:800;color:var(--cyan-core);margin:2px 0 10px;">' + formatIndian(y.closingWealth - cDebt, false) + '</div>' +
+        '<div class="yearly-card-stats" style="display:flex;flex-direction:column;gap:5px;font-size:12px;padding-top:10px;margin-top:8px;">' +
+          '<div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted);">Gross Assets:</span><strong class="mono-num">' + formatCompactLakhs(y.closingWealth) + '</strong></div>' +
+          '<div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted);">Remaining Loans:</span><strong class="mono-num" style="color:var(--rose-bright);">-' + formatCompactLakhs(cDebt) + '</strong></div>' +
+          '<div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted);">Avg Added / Mo:</span><strong class="mono-num" style="color:var(--emerald-bright);">' + formatCompactLakhs(y.avgMonthlyAdded) + '/mo</strong></div>' +
+          '<div style="text-align:right;font-size:11px;color:var(--cyan-core);font-weight:700;margin-top:4px;">View months →</div>' +
+        '</div></div>';
+    }).join('');
+    document.getElementById('yearly-table-body').innerHTML = ys.slice().reverse().map(function(y) {
+      var l = y.monthlyRecords[y.monthlyRecords.length - 1];
+      return '<tr class="liquid-table-row" style="cursor:pointer;" onclick="openYearMonthlyView(\'' + y.year + '\')" title="Open ' + y.year + ' monthly view">' +
+        '<td style="padding:12px 10px;font-weight:800;color:var(--cyan-core);">' + y.year + ' →</td>' +
+        '<td style="padding:12px 10px;">' + formatIndian(l.total_bank - l.sbi_ppf, false) + '</td>' +
+        '<td style="padding:12px 10px;">' + formatIndian(l.sbi_ppf, false) + '</td>' +
+        '<td style="padding:12px 10px;">' + formatIndian(y.closingEpf, false) + '</td>' +
+        '<td style="padding:12px 10px;">' + formatIndian(y.closingMf, false) + '</td>' +
+        '<td style="padding:12px 10px;">' + formatIndian(y.closingGold + y.closingSilver, false) + '</td>' +
+        '<td style="padding:12px 10px;font-weight:800;color:var(--cyan-core);">' + formatIndian(y.closingWealth, false) + '</td>' +
+        '<td style="padding:12px 10px;font-weight:700;color:var(--emerald-bright);">' + formatIndian(y.totalAdded, false) + '</td>' +
+        '<td style="padding:12px 10px;font-weight:700;color:var(--emerald-bright);">' + y.growthPct + '%</td></tr>';
+    }).join('');
+    ensureSilkPrismLayers();
+    var labels = ys.map(function(y) { return y.year; });
+    var ctxP = document.getElementById('chart-yearly-pillars').getContext('2d');
+    if (CHART_YEARLY_PILLARS) CHART_YEARLY_PILLARS.destroy();
+    CHART_YEARLY_PILLARS = new Chart(ctxP, {
+      type: 'line',
+      data: { labels: labels, datasets: [
+        { label: 'Market Investments', tooltipFormat: 'currency', data: ys.map(function(y) { return y.closingMarket; }), borderColor: '#34D399', backgroundColor: 'rgba(52,211,153,0.12)', fill: true, borderWidth: 2.5 },
+        { label: 'Bank & Fixed', tooltipFormat: 'currency', data: ys.map(function(y) { return y.closingBank; }), borderColor: '#FBBF24', backgroundColor: 'rgba(251,191,36,0.12)', fill: true, borderWidth: 2.5 },
+        { label: 'Loans', tooltipFormat: 'currency', data: ys.map(function(y) { return Number(y.closingDebt) || 0; }), borderColor: '#FB7185', borderDash: [5, 4], fill: false, borderWidth: 2.2 }
+      ] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#CBD5E1' } }, tooltip: getLiquidGlassTooltipConfig(), zoom: getChartZoomConfig(labels) }, scales: { x: { grid: { display: false }, ticks: { color: '#CBD5E1' } }, y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748B', callback: function(v) { return formatCompactLakhs(v); } } } } }
+    });
+    attachChartZoomReset(ctxP.canvas, CHART_YEARLY_PILLARS);
+    var ctxA = document.getElementById('chart-yearly-added').getContext('2d');
+    if (CHART_YEARLY_ADDED) CHART_YEARLY_ADDED.destroy();
+    CHART_YEARLY_ADDED = new Chart(ctxA, {
+      type: 'line', plugins: [zeroBaselinePlugin],
+      data: { labels: labels, datasets: [{ label: 'Wealth Added in Year', tooltipFormat: 'signedCurrency', data: ys.map(function(y) { return y.totalAdded; }), borderColor: '#34D399', fill: { target: 'origin', above: 'rgba(52,211,153,0.16)', below: 'rgba(251,113,133,0.20)' }, borderWidth: 2.8, tension: 0.35, pointRadius: 5, pointHoverRadius: 7, pointBackgroundColor: '#34D399', pointBorderColor: '#060A13', pointBorderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: getLiquidGlassTooltipConfig(), zoom: getChartZoomConfig(labels) }, scales: { x: { grid: { display: false }, ticks: { color: '#CBD5E1' } }, y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748B', callback: function(v) { return formatCompactLakhs(v); } } } } }
+    });
+    attachChartZoomReset(ctxA.canvas, CHART_YEARLY_ADDED);
+  }
+
+  /* === LOANS & PREPAYMENT TAB (Avalanche-only, cloud-synced) === */
+  function setPrepayMode(m) {
+    PREPAY_MODE = m;
+    document.getElementById('btn-pp-tenure').classList.toggle('active', m === 'reduce_tenure');
+    document.getElementById('btn-pp-emi').classList.toggle('active', m === 'reduce_emi');
+    repositionSegmentGlider(document.getElementById(m === 'reduce_tenure' ? 'btn-pp-tenure' : 'btn-pp-emi'), true);
+    renderPrepaySimulator();
+  }
+  function closeLoansDrawer() { LOANS_DRAWER_OPEN = false; renderLoansView(); }
+  function selectLoanTile(id) {
+    var changed = SELECTED_LOAN_ID !== id;
+    SELECTED_LOAN_ID = id;
+    LOANS_DRAWER_OPEN = changed ? true : !LOANS_DRAWER_OPEN;
+    renderLoansView();
+    if (LOANS_DRAWER_OPEN) {
+      setTimeout(function() {
+        if (CHART_PREPAY) try { CHART_PREPAY.resize(); } catch (e) {}
+        var el = document.getElementById('loans-detail-panel');
+        if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
+    }
+  }
+  function syncPrepaySlider(kind, val) { var inp = document.getElementById('in-pp-' + kind); if (inp) inp.value = val; renderPrepaySimulator(); }
+  function syncPrepayInput(kind, val) {
+    var num = Math.max(0, Number(val) || 0), sl = document.getElementById('pp-' + kind);
+    if (sl) { if (num > Number(sl.max)) sl.max = num; sl.value = num; }
+    renderPrepaySimulator();
+  }
+  function renderLoansView() {
+    if (!APP_STATE) return;
+    var ls = getLoanSummaryClient(), multi = simMulti(0);
+    document.getElementById('ln-sum-debt').innerText = formatCompactLakhs(ls.debt);
+    document.getElementById('ln-sum-apr').innerText = 'Loan ' + ls.apr.toFixed(2) + '% · Card ' + formatCompactLakhs(ls.cardDebt);
+    document.getElementById('ln-sum-emi').innerText = formatIndian(ls.emi, false);
+    document.getElementById('ln-sum-count').innerText = LOANS.filter(function(l) { return l.type !== 'credit_card' && l.balance > 0; }).length + ' loan · ' + LOANS.filter(function(l) { return l.type === 'credit_card'; }).length + ' card';
+    document.getElementById('ln-sum-prin').innerText = formatCompactLakhs(ls.prinNow);
+    document.getElementById('ln-sum-int').innerText = formatCompactLakhs(ls.intNow) + ' interest';
+    document.getElementById('ln-sum-free').innerText = ls.loanDebt > 0 ? multi.free : 'FREE';
+    document.getElementById('ln-sum-left').innerText = fmtTenure(multi.months) + ' left';
+    if (!LOANS.some(function(l) { return l.id === SELECTED_LOAN_ID; }) && LOANS.length) SELECTED_LOAN_ID = LOANS[0].id;
+    document.getElementById('loans-cards-container').innerHTML = LOANS.map(function(l) {
+      var isOpen = l.id === SELECTED_LOAN_ID && LOANS_DRAWER_OPEN;
+      if (l.type === 'credit_card') {
+        var acctLbl = l.fundedFrom === 'sbi_sav' ? 'SBI Savings' : 'HDFC Savings';
+        return '<div class="liquid-slab loan-tile' + (isOpen ? ' selected' : '') + '" style="cursor:default;">' +
+          '<div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span style="font-size:10.5px;font-weight:800;text-transform:uppercase;color:var(--cyan-core);letter-spacing:0.6px;">Credit Card · ' + (l.isLtf ? 'LTF' : 'Active') + '</span><span class="glow-badge positive" style="font-size:10.5px;padding:3px 9px;">0% Paid Full</span></div>' +
+          '<div style="font-size:15px;font-weight:800;color:#FFF;margin-top:8px;">' + escapeHtml(l.name) + '</div>' +
+          '<div class="mono-num" style="font-size:24px;font-weight:800;margin:6px 0 8px;">' + (l.balance > 0 ? formatIndian(l.balance, false) : '₹ 0 Due') + '</div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px;"><span>' + escapeHtml(l.startLabel || 'From Dec 2026') + '</span><span>Paid from ' + acctLbl + '</span></div></div>' +
+          '<div class="loan-tile-footer"><span>Auto-tracked from Log Savings</span><div style="display:flex;gap:8px;align-items:center;"><button type="button" class="btn-compact" onclick="openEditLoanModal(\'' + l.id + '\',event)">Edit</button><button type="button" class="btn-compact cyan" onclick="selectLoanTile(\'' + l.id + '\')">' + (isOpen ? 'Details ▴' : 'Details ▾') + '</button></div></div></div>';
+      }
+      var paid = l.originalAmount > 0 ? Math.max(0, Math.min(100, ((l.originalAmount - l.balance) / l.originalAmount) * 100)) : 100;
+      var tenureNote = l.totalMonths ? ((l.monthsCompleted || 0) + '/' + l.totalMonths + ' mo done') : (paid.toFixed(0) + '% paid');
+      var pcInfo = getPrecloseInfo(l);
+      var freeTag = pcInfo.inLock ? ('Free preclose after ' + pcInfo.freeDateFull) : '₹0 penalty preclose anytime';
+      return '<div class="liquid-slab loan-tile' + (isOpen ? ' selected' : '') + '" style="cursor:default;">' +
+        '<div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span style="font-size:10.5px;font-weight:800;text-transform:uppercase;color:var(--rose-bright);letter-spacing:0.6px;">' + (LOAN_TYPE_LABELS[l.type] || 'Loan') + ' · ' + (l.rateType || 'Fixed') + '</span><span class="glow-badge negative" style="font-size:10.5px;padding:3px 9px;">' + Number(l.rate).toFixed(2) + '% ' + (l.rateType || 'Fixed') + '</span></div>' +
+        '<div style="font-size:15px;font-weight:800;color:#FFF;margin-top:8px;">' + escapeHtml(l.name) + '</div>' +
+        '<div class="mono-num" style="font-size:24px;font-weight:800;margin:6px 0 8px;">' + (l.balance > 0 ? formatIndian(l.balance, false) : 'PAID OFF') + '</div>' +
+        '<div class="pillar-bar-well" style="height:6px;"><div class="pillar-bar-fill" style="width:' + paid + '%;background:linear-gradient(90deg,#0EA5E9,#34D399);"></div></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px;"><span>EMI ' + formatIndian(l.emi, false) + ' · ' + tenureNote + '</span><span style="color:var(--emerald-bright);font-weight:700;">' + paid.toFixed(0) + '% paid</span></div></div>' +
+        '<div class="loan-tile-footer"><span>' + freeTag + '</span><div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;"><button type="button" class="btn-compact" onclick="openEditLoanModal(\'' + l.id + '\',event)">Edit</button>' + (l.balance > 0 ? '<button type="button" class="btn-compact rose" onclick="openPrecloseModal(\'' + l.id + '\',event)">Preclose</button>' : '') + '<button type="button" class="btn-compact cyan" onclick="selectLoanTile(\'' + l.id + '\')">' + (isOpen ? 'Prepay ▴' : 'Prepay ▾') + '</button></div></div></div>';
+    }).join('');
+    var orderEl = document.getElementById('pp-order-strip');
+    if (orderEl) {
+      if (multi.order.length > 1) {
+        orderEl.style.display = 'flex';
+        orderEl.innerHTML = '<span style="color:var(--text-muted);font-weight:700;">Payoff order (highest rate first):</span>' + multi.order.map(function(o, i) { return '<span class="chart-kpi-pill">#' + (i + 1) + ' <b>' + escapeHtml(o.name) + '</b> (' + o.label + ')</span>'; }).join('');
+      } else { orderEl.style.display = 'none'; orderEl.innerHTML = ''; }
+    }
+    var panel = document.getElementById('loans-detail-panel');
+    if (panel) panel.style.display = LOANS_DRAWER_OPEN ? 'block' : 'none';
+    ensureSilkPrismLayers();
+    if (LOANS_DRAWER_OPEN) renderPrepaySimulator();
+  }
+  function renderPrepaySimulator() {
+    var loan = LOANS.find(function(l) { return l.id === SELECTED_LOAN_ID; }); if (!loan) return;
+    var simWrap = document.getElementById('prepay-simulator-wrap'), cardWrap = document.getElementById('card-detail-wrap');
+    if (loan.type === 'credit_card') {
+      simWrap.style.display = 'none'; cardWrap.style.display = 'block';
+      var acctLbl = loan.fundedFrom === 'sbi_sav' ? 'SBI Savings' : 'HDFC Savings';
+      cardWrap.innerHTML =
+        '<div class="chart-header"><div class="chart-title-group"><h3>' + escapeHtml(loan.name) + '</h3><p>Tracking begins Dec 2026 via Log Savings (always paid in full)</p></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' + (loan.isLtf ? '<span class="glow-badge positive">LTF</span>' : '') + '<span class="glow-badge neutral">Paid in Full · 0% APR</span></div></div>' +
+        '<div class="card-info-grid-clean"><div class="prepay-impact-box"><div class="k">Current Unpaid Bill</div><div class="v">' + formatIndian(loan.balance, false) + '</div></div>' +
+        '<div class="prepay-impact-box"><div class="k">Tracking Since</div><div class="v" style="color:var(--cyan-core);">' + escapeHtml(loan.startLabel || 'Dec 2026') + '</div></div></div>' +
+        '<div class="chart-kpi-strip" style="margin:14px 0 0;"><span class="chart-kpi-pill">Deducted from <b>' + acctLbl + '</b> when unpaid</span><span class="chart-kpi-pill">Revolving APR <b style="color:var(--rose-bright)">~' + (loan.revolvingApr || 43.2) + '%</b> (avoid carrying balance)</span></div>';
+      return;
+    }
+    simWrap.style.display = 'grid'; cardWrap.style.display = 'none';
+    var lumpEl = document.getElementById('pp-lump'), extraEl = document.getElementById('pp-extra'), stepEl = document.getElementById('pp-step');
+    var lump = Math.max(0, +(document.getElementById('in-pp-lump').value) || 0);
+    var extra = Math.max(0, +(document.getElementById('in-pp-extra').value) || 0);
+    var step = Math.max(0, +(document.getElementById('in-pp-step').value) || 0);
+    lumpEl.max = Math.max(100000, Math.ceil(Math.max(loan.balance, lump) / 10000) * 10000); lumpEl.value = lump;
+    if (extra > Number(extraEl.max)) extraEl.max = extra; extraEl.value = extra;
+    if (step > Number(stepEl.max)) stepEl.max = step; stepEl.value = step;
+    document.getElementById('pp-loan-title').innerText = loan.name;
+    document.getElementById('pp-loan-meta').innerText = (loan.totalMonths ? ((loan.monthsCompleted || 0) + ' of ' + loan.totalMonths + ' mo done · ') : '') + Number(loan.rate).toFixed(2) + '% ' + (loan.rateType || 'Fixed') + ' · EMI ' + formatIndian(loan.emi, false);
+    var base = calcAmort(loan), mod = calcAmort(loan, { lump: lump, extra: extra, step: step, mode: PREPAY_MODE });
+    var saved = Math.max(0, base.totalInt - mod.totalInt), cut = Math.max(0, base.months - mod.months);
+    var isFullClose = lump >= loan.balance && loan.balance > 0, pcInfo = getPrecloseInfo(loan);
+    var penPct = isFullClose ? (pcInfo.inLock ? (Number(loan.foreclosurePenaltyPct) || 0) : 0) : (Number(loan.partPrepayPenaltyPct) || 0);
+    var penAmt = Math.round(Math.min(lump, loan.balance) * (penPct / 100));
+    document.getElementById('pp-saved').innerText = formatCompactLakhs(saved);
+    document.getElementById('pp-second-k').innerText = PREPAY_MODE === 'reduce_emi' ? 'New EMI' : 'Time Saved';
+    document.getElementById('pp-second-v').innerText = PREPAY_MODE === 'reduce_emi' ? formatIndian(mod.emi, false) : fmtTenure(cut);
+    document.getElementById('pp-pen-k').innerText = isFullClose ? 'Foreclosure Fee' : 'Part-Prepay Fee';
+    var penEl = document.getElementById('pp-pen'); penEl.innerText = formatIndian(penAmt, false); penEl.style.color = penAmt > 0 ? 'var(--rose-bright)' : 'var(--emerald-bright)';
+    var noteEl = document.getElementById('pp-sbi-note');
+    if (noteEl) noteEl.innerText = pcInfo.inLock ? ('Part-prepay fee: ' + (loan.partPrepayPenaltyPct || 0) + '%. Full preclosure is penalty-free (₹0) after ' + pcInfo.freeDateFull + ' (' + pcInfo.freeAfter + ' mo from open; ' + pcInfo.mosLeft + ' mo left).') : 'Eligible for ₹0 penalty preclosure & part-prepayment.';
+    document.getElementById('pp-date-badge').innerText = addMonthsLabel(base.months) + ' → ' + addMonthsLabel(mod.months);
+    var amt = Math.max(50000, lump || 100000), inv = amt * (Math.pow(1.12, 4) - 1) * 0.875, prep = amt * (Math.pow(1 + (Number(loan.rate) || 0) / 100, 4) - 1);
+    document.getElementById('pp-invest-badge').innerText = 'MF 12% vs ' + loan.rate + '%: ' + (inv >= prep ? 'Invest' : 'Prepay') + ' +' + formatCompactLakhs(Math.abs(inv - prep));
+    var qEl = document.getElementById('pp-preclose-quote');
+    if (qEl && loan.balance > 0) {
+      var fcPct = pcInfo.inLock ? (Number(loan.foreclosurePenaltyPct) || 0) : 0;
+      var fcFee = Math.round(loan.balance * (fcPct / 100)), fcTotal = loan.balance + fcFee, netAdv = Math.round(base.totalInt - fcFee);
+      qEl.innerHTML = pcInfo.inLock
+        ? '<strong style="color:#FFF;">Preclose Today:</strong> <span class="mono-num">' + formatIndian(fcTotal, false) + '</span> (' + formatIndian(fcFee, false) + ' fee @ ' + fcPct + '%) · Saves <strong style="color:var(--emerald-bright)">' + formatCompactLakhs(netAdv) + '</strong> net interest. Wait till <strong style="color:var(--cyan-core)">' + pcInfo.freeDateFull + '</strong> for <strong>₹0 fee</strong>.'
+        : '<strong style="color:var(--emerald-bright);">Penalty-Free Preclose Available:</strong> <span class="mono-num">' + formatIndian(loan.balance, false) + '</span> (₹0 fee) · Saves <strong style="color:var(--emerald-bright)">' + formatCompactLakhs(base.totalInt) + '</strong> interest.';
+    } else if (qEl) qEl.innerText = 'Loan is already closed (₹0 balance).';
+    var maxMos = Math.max(base.months, 1), lbls = [];
+    for (var mi = 0; mi <= maxMos; mi++) lbls.push(addMonthsLabel(mi));
+    var freeIdx = pcInfo.inLock ? Math.min(maxMos, pcInfo.mosLeft) : 0, newEndIdx = Math.min(maxMos, mod.months), origEndIdx = maxMos;
+    var markersPlugin = {
+      id: 'loanMarkers',
+      afterDatasetsDraw: function(chart) {
+        var ctx = chart.ctx, ca = chart.chartArea, x = chart.scales && chart.scales.x;
+        if (!ca || !x) return;
+        ctx.save();
+        var freeX = x.getPixelForValue(freeIdx);
+        if (freeX < ca.right) {
+          ctx.fillStyle = 'rgba(52,211,153,0.065)';
+          ctx.fillRect(Math.max(ca.left, freeX), ca.top, ca.right - Math.max(ca.left, freeX), ca.bottom - ca.top);
+          ctx.fillStyle = 'rgba(52,211,153,0.65)'; ctx.font = '700 9.5px "Plus Jakarta Sans", sans-serif'; ctx.textAlign = 'right';
+          if (ca.right - freeX > 78) ctx.fillText('₹0 Fee Preclose Zone', ca.right - 6, ca.bottom - 8);
+        }
+        var markers = [{ idx: freeIdx, color: '#38BDF8', label: pcInfo.inLock ? ('₹0 Fee · ' + pcInfo.freeDateShort) : '₹0 Fee Anytime' }];
+        if (cut > 0) markers.push({ idx: newEndIdx, color: '#34D399', label: 'New End (−' + fmtTenure(cut) + ')' });
+        markers.push({ idx: origEndIdx, color: '#FBBF24', label: 'Orig End · ' + addMonthsLabel(origEndIdx) });
+        markers.sort(function(a, b) { return a.idx - b.idx; });
+        var placed = [];
+        markers.forEach(function(mk) {
+          var px = x.getPixelForValue(mk.idx);
+          ctx.save(); ctx.strokeStyle = mk.color; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(px, ca.top); ctx.lineTo(px, ca.bottom); ctx.stroke(); ctx.restore();
+          ctx.font = '700 9.5px "Plus Jakarta Sans", sans-serif';
+          var tw = ctx.measureText(mk.label).width + 12, bx = Math.max(ca.left, Math.min(ca.right - tw, px - tw / 2)), row = 0;
+          placed.forEach(function(p) { if (bx < p.bx + p.tw + 4 && bx + tw + 4 > p.bx && p.row === row) row++; });
+          var by = ca.top - 10 - (row * 17); placed.push({ bx: bx, tw: tw, row: row });
+          ctx.fillStyle = 'rgba(6,11,24,0.92)'; ctx.strokeStyle = mk.color; ctx.lineWidth = 1;
+          ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by - 10, tw, 15, 6); else ctx.rect(bx, by - 10, tw, 15); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = mk.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(mk.label, bx + tw / 2, by - 2.5);
+        });
+        ctx.restore();
+      }
+    };
+    var cv = document.getElementById('chart-prepay'); if (!cv) return;
+    if (CHART_PREPAY) CHART_PREPAY.destroy();
+    var ct = document.getElementById('pp-chart-title'), cs = document.getElementById('pp-chart-sub');
+    if (PREPAY_MODE === 'reduce_emi') {
+      if (ct) ct.innerText = 'Monthly EMI: Before vs After';
+      if (cs) cs.innerText = 'EMI drops ' + formatIndian(loan.emi, false) + ' → ' + formatIndian(mod.emi, false) + ' (−' + formatIndian(Math.max(0, loan.emi - mod.emi), false) + '/mo)';
+      CHART_PREPAY = new Chart(cv.getContext('2d'), {
+        type: 'line', plugins: [markersPlugin],
+        data: { labels: lbls, datasets: [
+          { label: 'Original EMI', tooltipFormat: 'currency', data: lbls.map(function() { return loan.emi; }), borderColor: 'rgba(251,191,36,0.75)', borderDash: [6, 4], borderWidth: 1.8, fill: false, pointRadius: 0 },
+          { label: 'New Reduced EMI', tooltipFormat: 'currency', data: lbls.map(function(_, i) { return Math.round(mod.emis[i] || 0); }), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.18)', fill: true, stepped: 'before', borderWidth: 2.6, pointRadius: 0 }
+        ] },
+        options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 56, right: 6 } }, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom', labels: { color: '#CBD5E1', boxWidth: 12, font: { size: 10.5 } } }, tooltip: getLiquidGlassTooltipConfig() }, scales: { x: { grid: { display: false }, ticks: { color: '#64748B', maxTicksLimit: 7 } }, y: { beginAtZero: true, suggestedMax: Math.round(loan.emi * 1.2), grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#38BDF8', callback: function(v) { return '₹' + Math.round(v).toLocaleString('en-IN'); } } } } }
+      });
+    } else {
+      if (ct) ct.innerText = 'Balance & Payoff Timeline';
+      if (cs) cs.innerText = 'Vertical lines mark new tenure end, original end & ₹0 fee preclose date';
+      CHART_PREPAY = new Chart(cv.getContext('2d'), {
+        type: 'line', plugins: [markersPlugin],
+        data: { labels: lbls, datasets: [{ label: 'Remaining Balance', tooltipFormat: 'currency', data: lbls.map(function(_, i) { return Math.round(mod.bals[i] || 0); }), borderColor: '#34D399', backgroundColor: 'rgba(52,211,153,0.18)', fill: true, borderWidth: 2.8, tension: 0.25, pointRadius: 0, pointHoverRadius: 4 }] },
+        options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 56, right: 6 } }, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: getLiquidGlassTooltipConfig() }, scales: { x: { grid: { display: false }, ticks: { color: '#64748B', maxTicksLimit: 7 } }, y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#38BDF8', callback: function(v) { return formatCompactLakhs(v); } } } } }
+      });
+    }
+  }
+
+  /* === CLOUD-SYNCED ADD / EDIT / DELETE LOAN + PART PAY + PRECLOSE MODALS === */
+  function persistLoansToCloud(nextList, ym, msg) {
+    if (typeof google !== 'undefined' && google.script && google.script.run && VAULT_SESSION_TOKEN) {
+      startLoadingHologram();
+      google.script.run
+        .withSuccessHandler(function(updatedData) {
+          stopLoadingHologram();
+          if (handleAuthError(updatedData)) return;
+          loadStateData(updatedData);
+          showToast(msg || 'Loans saved to cloud');
+        })
+        .withFailureHandler(function(err) {
+          stopLoadingHologram();
+          showToast('Error saving loans: ' + err);
+        })
+        .saveLoans(nextList, VAULT_SESSION_TOKEN, ym || '');
+    } else {
+      showToast('Offline preview — changes not saved to cloud');
+    }
+  }
+  function toggleLoanModalFields() {
+    var isCc = document.getElementById('nl-type').value === 'credit_card';
+    document.querySelectorAll('.nl-term-only').forEach(function(el) { el.style.display = isCc ? 'none' : ''; });
+    document.querySelectorAll('.nl-cc-only').forEach(function(el) { el.style.display = isCc ? '' : 'none'; });
+    document.getElementById('nl-bal-lbl').textContent = isCc ? 'Current Unpaid Bill (₹)' : 'Current Balance (₹)';
+  }
+  function autoFillLoanModalEmi() {
+    var bal = Math.max(0, +document.getElementById('nl-bal').value || 0), rate = Math.max(0, +document.getElementById('nl-rate').value || 0);
+    var tot = Math.max(1, +document.getElementById('nl-total-mos').value || 36), done = Math.max(0, +document.getElementById('nl-done-mos').value || 0);
+    document.getElementById('nl-emi').value = Math.round(calcEmi(bal, rate, Math.max(1, tot - done)));
+  }
+  function openAddLoanModal() {
+    EDITING_LOAN_ID = null;
+    document.getElementById('nl-modal-title').textContent = 'Add New Loan';
+    document.getElementById('nl-modal-sub').textContent = 'Customize amount, rate, tenure, EMI & penalty-free preclosure duration';
+    document.getElementById('nl-save-btn').textContent = 'Add Loan';
+    document.getElementById('nl-delete-btn').style.display = 'none';
+    document.getElementById('nl-name').value = ''; document.getElementById('nl-type').value = 'car'; document.getElementById('nl-rate-type').value = 'Fixed';
+    document.getElementById('nl-orig').value = 300000; document.getElementById('nl-bal').value = 300000; document.getElementById('nl-rate').value = 9.5;
+    document.getElementById('nl-total-mos').value = 36; document.getElementById('nl-done-mos').value = 0; document.getElementById('nl-start-date').value = '2026-12-01';
+    document.getElementById('nl-part-pen').value = 0; document.getElementById('nl-pen').value = 0; document.getElementById('nl-free-after').value = 24; document.getElementById('nl-emi').value = '';
+    document.getElementById('nl-cc-start').value = 'From Dec 2026'; document.getElementById('nl-cc-acct').value = 'hdfc_sav'; document.getElementById('nl-cc-apr').value = 43.2; document.getElementById('nl-cc-ltf').checked = true;
+    toggleLoanModalFields();
+    document.getElementById('add-loan-modal').classList.add('open');
+  }
+  function openEditLoanModal(id, ev) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    var l = LOANS.find(function(x) { return x.id === id; }); if (!l) return;
+    EDITING_LOAN_ID = id;
+    document.getElementById('nl-modal-title').textContent = l.type === 'credit_card' ? 'Edit Credit Card' : 'Edit Loan Terms';
+    document.getElementById('nl-modal-sub').textContent = 'Update amount, rate, tenure, EMI or penalty-free preclosure duration';
+    document.getElementById('nl-save-btn').textContent = 'Save Changes';
+    document.getElementById('nl-delete-btn').style.display = LOANS.length > 1 ? 'inline-flex' : 'none';
+    document.getElementById('nl-name').value = l.name || ''; document.getElementById('nl-type').value = l.type || 'car'; document.getElementById('nl-bal').value = l.balance || 0;
+    if (l.type === 'credit_card') {
+      document.getElementById('nl-cc-start').value = l.startLabel || 'From Dec 2026';
+      document.getElementById('nl-cc-acct').value = l.fundedFrom || 'hdfc_sav';
+      document.getElementById('nl-cc-apr').value = l.revolvingApr != null ? l.revolvingApr : 43.2;
+      document.getElementById('nl-cc-ltf').checked = !!l.isLtf;
+    } else {
+      document.getElementById('nl-rate-type').value = l.rateType || 'Fixed';
+      document.getElementById('nl-orig').value = l.originalAmount != null ? l.originalAmount : (l.balance || 0);
+      document.getElementById('nl-rate').value = l.rate != null ? l.rate : 9.5;
+      document.getElementById('nl-emi').value = l.emi != null ? l.emi : '';
+      document.getElementById('nl-total-mos').value = l.totalMonths != null ? l.totalMonths : 36;
+      document.getElementById('nl-done-mos').value = l.monthsCompleted != null ? l.monthsCompleted : 0;
+      document.getElementById('nl-start-date').value = l.startDate || '2025-12-16';
+      document.getElementById('nl-part-pen').value = l.partPrepayPenaltyPct != null ? l.partPrepayPenaltyPct : 0;
+      document.getElementById('nl-pen').value = l.foreclosurePenaltyPct != null ? l.foreclosurePenaltyPct : 0;
+      document.getElementById('nl-free-after').value = l.foreclosureFreeAfterMonth != null ? l.foreclosureFreeAfterMonth : 0;
+    }
+    toggleLoanModalFields();
+    document.getElementById('add-loan-modal').classList.add('open');
+  }
+  function closeAddLoanModal() { var m = document.getElementById('add-loan-modal'); if (m) m.classList.remove('open'); EDITING_LOAN_ID = null; }
+  function deleteEditingLoan() {
+    if (!EDITING_LOAN_ID || LOANS.length <= 1) return;
+    var target = LOANS.find(function(x) { return x.id === EDITING_LOAN_ID; });
+    var next = LOANS.filter(function(x) { return x.id !== EDITING_LOAN_ID; });
+    if (SELECTED_LOAN_ID === EDITING_LOAN_ID) { SELECTED_LOAN_ID = next[0].id; LOANS_DRAWER_OPEN = false; }
+    var ym = (APP_STATE && APP_STATE.latest) ? APP_STATE.latest.monthIso.substring(0, 7) : '';
+    closeAddLoanModal();
+    persistLoansToCloud(next, ym, 'Removed ' + (target ? target.name : 'item'));
+  }
+  function saveNewLoan() {
+    var type = document.getElementById('nl-type').value, bal = Math.max(0, +document.getElementById('nl-bal').value || 0);
+    var name = document.getElementById('nl-name').value.trim() || LOAN_TYPE_LABELS[type], obj;
+    if (type === 'credit_card') {
+      obj = { id: EDITING_LOAN_ID || ('ln-' + Date.now()), name: name, type: 'credit_card', rateType: 'Paid in Full', originalAmount: 0, balance: bal, isLtf: document.getElementById('nl-cc-ltf').checked, fundedFrom: document.getElementById('nl-cc-acct').value, startLabel: document.getElementById('nl-cc-start').value.trim() || 'From Dec 2026', revolvingApr: Math.max(0, +document.getElementById('nl-cc-apr').value || 43.2), paidInFull: true, rate: 0, emi: 0 };
+    } else {
+      var rate = Math.max(0, +document.getElementById('nl-rate').value || 0), orig = Math.max(bal, +document.getElementById('nl-orig').value || bal);
+      var totalMonths = Math.max(1, Math.round(+document.getElementById('nl-total-mos').value || 36));
+      var monthsCompleted = Math.max(0, Math.min(totalMonths, Math.round(+document.getElementById('nl-done-mos').value || 0)));
+      var rawEmi = +document.getElementById('nl-emi').value || 0;
+      var emi = bal <= 0 ? 0 : Math.round(rawEmi > 0 ? rawEmi : calcEmi(bal, rate, Math.max(1, totalMonths - monthsCompleted)));
+      var sDate = document.getElementById('nl-start-date').value || '2025-12-16', sp = sDate.split('-').map(Number);
+      var sLabel = (sp[0] && sp[1] && sp[2]) ? (sp[2] + ' ' + V2_MONTHS[sp[1] - 1] + ' ' + sp[0]) : sDate;
+      obj = { id: EDITING_LOAN_ID || ('ln-' + Date.now()), name: name, type: type, rateType: document.getElementById('nl-rate-type').value || 'Fixed', originalAmount: orig, balance: bal, rate: rate, emi: emi, totalMonths: totalMonths, monthsCompleted: monthsCompleted, fundedFrom: 'sbi_sav', startDate: sDate, startLabel: sLabel, partPrepayPenaltyPct: Math.max(0, +document.getElementById('nl-part-pen').value || 0), foreclosurePenaltyPct: Math.max(0, +document.getElementById('nl-pen').value || 0), foreclosureFreeAfterMonth: Math.max(0, Math.round(+document.getElementById('nl-free-after').value || 0)) };
+    }
+    var next = LOANS.slice(), wasEdit = !!EDITING_LOAN_ID;
+    if (wasEdit) {
+      var idx = next.findIndex(function(x) { return x.id === EDITING_LOAN_ID; });
+      if (idx >= 0) next[idx] = obj;
+    } else { next.push(obj); SELECTED_LOAN_ID = obj.id; }
+    var ym = (APP_STATE && APP_STATE.latest) ? APP_STATE.latest.monthIso.substring(0, 7) : '';
+    closeAddLoanModal();
+    persistLoansToCloud(next, ym, (wasEdit ? 'Updated ' : 'Added ') + name);
+  }
+  function openPartPayModal(loanId) {
+    var loan = LOANS.find(function(l) { return l.id === loanId && l.type !== 'credit_card' && l.balance > 0; });
+    if (!loan) { showToast('Loan is already closed'); return; }
+    PARTPAY_LOAN_ID = loanId;
+    document.getElementById('ppm-title').innerText = 'Part Pay — ' + loan.name;
+    document.getElementById('ppm-sub').innerText = 'Balance: ' + formatIndian(loan.balance, false) + ' · ' + loan.rate + '% ' + (loan.rateType || 'Fixed');
+    document.getElementById('ppm-amount').value = Math.min(50000, loan.balance);
+    document.getElementById('partpay-modal').classList.add('open');
+    updatePartPayModal();
+  }
+  function closePartPayModal() { var m = document.getElementById('partpay-modal'); if (m) m.classList.remove('open'); }
+  function updatePartPayModal() {
+    var loan = LOANS.find(function(l) { return l.id === PARTPAY_LOAN_ID; }); if (!loan) return;
+    var amt = Math.max(0, +document.getElementById('ppm-amount').value || 0), fee = Math.round(Math.min(amt, loan.balance) * ((Number(loan.partPrepayPenaltyPct) || 0) / 100));
+    var note = document.getElementById('ppm-fee-note');
+    note.textContent = fee > 0 ? ('Part-payment fee: ' + formatIndian(fee, false)) : 'Part-payment fee: ₹0';
+    note.style.color = fee > 0 ? 'var(--amber-bright)' : 'var(--emerald-bright)';
+  }
+  function applyPartPayModal() {
+    var loan = LOANS.find(function(l) { return l.id === PARTPAY_LOAN_ID; }); if (!loan) return;
+    var amt = Math.min(loan.balance, Math.max(0, +document.getElementById('ppm-amount').value || 0));
+    if (amt <= 0) { showToast('Enter an amount above ₹0'); return; }
+    var fee = Math.round(amt * ((Number(loan.partPrepayPenaltyPct) || 0) / 100));
+    var deduct = Boolean(document.getElementById('ppm-deduct-sbi') && document.getElementById('ppm-deduct-sbi').checked);
+    var ym = (document.getElementById('form-month') && document.getElementById('form-month').value) || ((APP_STATE && APP_STATE.latest) ? APP_STATE.latest.monthIso.substring(0, 7) : '');
+    closePartPayModal();
+    if (typeof google !== 'undefined' && google.script && google.script.run && VAULT_SESSION_TOKEN) {
+      startLoadingHologram();
+      google.script.run
+        .withSuccessHandler(function(updatedData) {
+          stopLoadingHologram();
+          if (handleAuthError(updatedData)) return;
+          loadStateData(updatedData);
+          showToast('Part paid ' + formatCompactLakhs(amt) + ' toward ' + loan.name);
+        })
+        .withFailureHandler(function(err) { stopLoadingHologram(); showToast('Part pay error: ' + err); })
+        .recordLoanPrepayment({ loanId: loan.id, amount: amt, fee: fee, isPreclose: false, deductFromSbi: deduct, ym: ym }, VAULT_SESSION_TOKEN);
+    }
+  }
+  function openPrecloseModal(id, ev) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    var loan = LOANS.find(function(l) { return l.id === id; });
+    if (!loan || loan.type === 'credit_card' || loan.balance <= 0) { showToast('Loan is already closed'); return; }
+    PRECLOSE_LOAN_ID = id;
+    var base = calcAmort(loan), pcInfo = getPrecloseInfo(loan);
+    var feePct = pcInfo.inLock ? (Number(loan.foreclosurePenaltyPct) || 0) : 0;
+    var fee = Math.round(loan.balance * (feePct / 100)), total = loan.balance + fee;
+    document.getElementById('pc-title').innerText = 'Preclose ' + loan.name;
+    document.getElementById('pc-subtitle').innerText = (loan.monthsCompleted || 0) + ' of ' + (loan.totalMonths || '-') + ' mo completed · ' + Number(loan.rate).toFixed(2) + '% ' + (loan.rateType || 'Fixed');
+    document.getElementById('pc-prin').innerText = formatIndian(loan.balance, false);
+    document.getElementById('pc-fee-lbl').innerText = 'Foreclosure Fee (' + feePct + '%)';
+    document.getElementById('pc-fee').innerText = formatIndian(fee, false);
+    document.getElementById('pc-fee').style.color = fee > 0 ? 'var(--rose-bright)' : 'var(--emerald-bright)';
+    document.getElementById('pc-total').innerText = formatIndian(total, false);
+    document.getElementById('pc-saved').innerText = formatIndian(Math.max(0, base.totalInt - fee), false) + ' net';
+    document.getElementById('pc-rule-note').innerText = pcInfo.inLock ? ('Note: Within penalty window (' + pcInfo.freeAfter + ' mo from open). Waiting until ' + pcInfo.freeDateFull + ' waives the ' + formatIndian(fee, false) + ' fee.') : 'Eligible for ₹0 penalty preclosure.';
+    document.getElementById('preclose-modal').classList.add('open');
+  }
+  function closePrecloseModal() { var m = document.getElementById('preclose-modal'); if (m) m.classList.remove('open'); }
+  function confirmPrecloseLoan() {
+    var loan = LOANS.find(function(l) { return l.id === PRECLOSE_LOAN_ID; }); if (!loan) return;
+    var pcInfo = getPrecloseInfo(loan), fee = Math.round(loan.balance * ((pcInfo.inLock ? (Number(loan.foreclosurePenaltyPct) || 0) : 0) / 100));
+    var deduct = Boolean(document.getElementById('pc-deduct-sbi') && document.getElementById('pc-deduct-sbi').checked);
+    var ym = (APP_STATE && APP_STATE.latest) ? APP_STATE.latest.monthIso.substring(0, 7) : '';
+    closePrecloseModal(); LOANS_DRAWER_OPEN = false;
+    if (typeof google !== 'undefined' && google.script && google.script.run && VAULT_SESSION_TOKEN) {
+      startLoadingHologram();
+      google.script.run
+        .withSuccessHandler(function(updatedData) {
+          stopLoadingHologram();
+          if (handleAuthError(updatedData)) return;
+          loadStateData(updatedData);
+          showToast('Preclosed ' + loan.name);
+        })
+        .withFailureHandler(function(err) { stopLoadingHologram(); showToast('Preclose error: ' + err); })
+        .recordLoanPrepayment({ loanId: loan.id, amount: loan.balance, fee: fee, isPreclose: true, deductFromSbi: deduct, ym: ym }, VAULT_SESSION_TOKEN);
+    }
+  }
+
+  /* === SIMULATOR WITH PRECLOSURE INTEGRATION & MILESTONES === */
+  function simulateWealthPath(years, monthly, step, rate, prepay, precloseMode) {
+    var mr = Math.pow(1 + rate / 100, 1 / 12) - 1, car = getCarLoan();
+    var hasCar = Boolean(car && car.balance > 0), carEmi = hasCar ? Number(car.emi) : 0, carRateM = hasCar ? ((Number(car.rate) || 0) / 1200) : 0;
+    var pcInfo = car ? getPrecloseInfo(car) : { inLock: false, mosLeft: 0 };
+    var w = APP_STATE.latest.net_worth, debt = hasCar ? Number(car.balance) : 0, feePaid = 0, closedMonth = null;
+    if (hasCar && precloseMode === 'now') {
+      feePaid = Math.round(debt * (pcInfo.inLock ? ((Number(car.foreclosurePenaltyPct) || 0) / 100) : 0));
+      w = Math.max(0, w - (debt + feePaid)); debt = 0; closedMonth = 0;
+    }
+    var sip = monthly, cc = 0, cg = 0, sy = parseIsoMonth(APP_STATE.latest.monthIso).year;
+    var lbls = [sy + ' (Now)'], grossArr = [Math.round(w)], netArr = [Math.round(w - debt)], rows = [];
+    for (var y = 1; y <= years; y++) {
+      var yc = 0, yg = 0, yrPre = false;
+      for (var m = 1; m <= 12; m++) {
+        var gIdx = (y - 1) * 12 + m, monthlySip = sip;
+        if (debt > 0.5) {
+          var intM = debt * carRateM, pay = Math.min(debt + intM, carEmi + prepay);
+          debt = Math.max(0, debt + intM - pay);
+          if (debt <= 0.5) { debt = 0; if (closedMonth === null) closedMonth = gIdx; }
+          if (precloseMode === 'yr2' && debt > 0 && gIdx === pcInfo.mosLeft) { w = Math.max(0, w - debt); debt = 0; closedMonth = gIdx; yrPre = true; }
+        } else { monthlySip += carEmi + prepay; }
+        var g = w * mr; w += g + monthlySip; yc += monthlySip; yg += g;
+      }
+      cc += yc; cg += yg; lbls.push(String(sy + y)); grossArr.push(Math.round(w)); netArr.push(Math.round(w - debt));
+      rows.push({ yr: sy + y, sip: Math.round(yc / 12), yc: yc, yg: yg, net: Math.round(w - debt), yrPre: yrPre });
+      sip *= (1 + step / 100);
+    }
+    return { lbls: lbls, grossArr: grossArr, netArr: netArr, cc: cc, cg: cg, feePaid: feePaid, closedMonth: closedMonth, carEmi: carEmi, rows: rows, finalNet: netArr[netArr.length - 1] };
+  }
+  function runYearSimulator() {
+    if (!APP_STATE || !APP_STATE.latest) return;
+    var years = +document.getElementById('sim-years').value || 5, monthly = +document.getElementById('sim-monthly').value || 75000;
+    var step = +document.getElementById('sim-stepup').value || 0, rate = parseFloat(document.getElementById('sim-rate').value);
+    if (isNaN(rate)) rate = 11.5;
+    var prepayEl = document.getElementById('sim-prepay'), prepay = prepayEl ? (+prepayEl.value || 0) : 0;
+    document.getElementById('val-sim-years').innerText = years + (years === 1 ? ' Year' : ' Years');
+    document.getElementById('val-sim-monthly').innerText = formatIndian(monthly, false) + ' / mo';
+    document.getElementById('val-sim-stepup').innerText = step + '% / yr';
+    document.getElementById('val-sim-rate').innerText = rate + '% / yr';
+    if (document.getElementById('val-sim-prepay')) document.getElementById('val-sim-prepay').innerText = formatIndian(prepay, false) + ' / mo';
+    var sy = parseIsoMonth(APP_STATE.latest.monthIso).year;
+    var active = simulateWealthPath(years, monthly, step, rate, prepay, SIM_PRECLOSE_MODE);
+    var keepRef = simulateWealthPath(years, monthly, step, rate, prepay, 'keep');
+    var freeStr = active.closedMonth === 0 ? 'Now' : (active.closedMonth !== null ? addMonthsLabel(active.closedMonth) : ('After ' + years + 'y'));
+    document.getElementById('sim-horizon-badge').innerText = sy + ' → ' + (sy + years) + ' · Free ' + freeStr;
+    document.getElementById('sim-target-year-label').innerText = 'True Net Worth in ' + (sy + years);
+    document.getElementById('sim-final-wealth').innerText = formatIndian(active.finalNet, false);
+    document.getElementById('sim-total-contrib').innerText = formatIndian(active.cc, false);
+    document.getElementById('sim-total-gain').innerText = '+' + formatIndian(active.cg, false);
+    var noteEl = document.getElementById('sim-preclose-note');
+    if (noteEl) {
+      var car = getCarLoan();
+      if (!car || car.balance <= 0) noteEl.innerText = 'No active term loan — freed EMI available for SIP.';
+      else if (SIM_PRECLOSE_MODE === 'keep') noteEl.innerText = 'Normal EMI continues (' + formatIndian(car.emi, false) + '/mo). Pick Close Now or ' + getPrecloseInfo(car).freeDateShort + ' to compare.';
+      else {
+        var diff = active.finalNet - keepRef.finalNet;
+        noteEl.innerText = (active.feePaid > 0 ? ('Fee: ' + formatIndian(active.feePaid, false) + ' · ') : 'Fee: ₹0 · ') + 'Freed ' + formatIndian(active.carEmi, false) + '/mo redirected to SIP · vs Keep Running: ' + (diff >= 0 ? '+' : '') + formatCompactLakhs(diff) + ' Net Worth';
+        noteEl.style.color = diff >= 0 ? 'var(--emerald-bright)' : 'var(--amber-bright)';
+      }
+    }
+    document.getElementById('sim-year-table-body').innerHTML = active.rows.map(function(r) {
+      return '<tr class="liquid-table-row"><td style="padding:10px 14px;font-weight:800;color:#FFF;">' + r.yr + (r.yrPre ? ' <span style="font-size:10px;color:var(--emerald-bright);">★ Closed</span>' : '') + '</td><td style="padding:10px 14px;">' + formatIndian(r.sip, false) + '/mo</td><td style="padding:10px 14px;">+' + formatIndian(r.yc, false) + '</td><td style="padding:10px 14px;color:var(--emerald-bright);">+' + formatIndian(r.yg, false) + '</td><td style="padding:10px 14px;font-weight:800;color:var(--cyan-core);">' + formatIndian(r.net, false) + '</td></tr>';
+    }).join('');
+    var ds = [
+      { label: 'Gross Assets', tooltipFormat: 'currency', data: active.grossArr, borderColor: '#38BDF8', borderDash: [5, 4], borderWidth: 2, fill: false, pointRadius: 2 },
+      { label: 'True Net Worth', tooltipFormat: 'currency', data: active.netArr, borderColor: '#34D399', backgroundColor: 'rgba(52,211,153,0.18)', fill: true, borderWidth: 2.7, pointRadius: 3 }
+    ];
+    if (SIM_PRECLOSE_MODE !== 'keep') ds.push({ label: 'Keep Running (Ref)', tooltipFormat: 'currency', data: keepRef.netArr, borderColor: '#FBBF24', borderDash: [4, 4], borderWidth: 1.8, fill: false, pointRadius: 0 });
+    var simCv = document.getElementById('chart-simulator');
+    if (CHART_SIMULATOR && CHART_SIMULATOR.canvas === simCv) {
+      CHART_SIMULATOR.data.labels = active.lbls; CHART_SIMULATOR.data.datasets = ds;
+      CHART_SIMULATOR.options.plugins.zoom = getChartZoomConfig(active.lbls); CHART_SIMULATOR.update('none'); return;
+    }
+    if (CHART_SIMULATOR) CHART_SIMULATOR.destroy();
+    CHART_SIMULATOR = new Chart(simCv.getContext('2d'), { type: 'line', data: { labels: active.lbls, datasets: ds }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { color: '#CBD5E1', boxWidth: 12 } }, tooltip: getLiquidGlassTooltipConfig(), zoom: getChartZoomConfig(active.lbls) }, scales: { x: { grid: { display: false }, ticks: { color: '#CBD5E1' } }, y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748B', callback: function(v) { return formatCompactLakhs(v); } } } } } });
+    attachChartZoomReset(simCv, CHART_SIMULATOR);
+  }
+  function renderMilestones() {
+    if (!APP_STATE) return;
+    var list = APP_STATE.milestones || [], grid = document.getElementById('milestones-grid'); if (!grid) return;
+    if (!list.length) { grid.innerHTML = '<div style="color:var(--text-muted);font-size:12.5px;padding:12px;">No custom milestones active.</div>'; return; }
+    grid.innerHTML = list.map(function(ms) {
+      var cur = getCategoryCurrentValue(ms.category), tgt = Number(ms.target) || 1, pct = Math.min(100, Math.max(0, (cur / tgt) * 100)), rem = Math.max(0, tgt - cur);
+      return '<div class="liquid-slab milestone-card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;"><div><div style="font-size:10px;font-weight:800;text-transform:uppercase;color:var(--cyan-core);letter-spacing:0.7px;">' + escapeHtml(CATEGORY_LABELS[ms.category] || 'Target') + '</div><div style="font-size:14.5px;font-weight:800;color:#FFF;margin-top:2px;">' + escapeHtml(ms.title) + '</div></div><button type="button" class="btn-fullview-close" data-ms-id="' + escapeHtml(ms.id) + '" onclick="removeMilestone(this.dataset.msId)" title="Remove milestone" aria-label="Remove milestone">' + CLOSE_X_SVG + '</button></div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-top:4px;"><span class="mono-num" style="font-size:15.5px;font-weight:800;color:var(--emerald-bright);">' + formatIndian(cur, false) + '</span><span class="mono-num" style="font-size:11px;color:var(--text-muted);white-space:nowrap;">of ' + formatCompactLakhs(tgt) + ' (' + pct.toFixed(1) + '%)</span></div>' +
+        '<div class="pillar-bar-well" style="height:8px;"><div class="pillar-bar-fill" style="width:' + pct + '%;background:linear-gradient(90deg,#0EA5E9,#10B981);"></div></div>' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--text-muted);"><span>' + (rem <= 0 ? 'Goal Achieved!' : (formatIndian(rem, false) + ' to go')) + '</span><span>' + (pct >= 100 ? 'Completed' : 'In Progress') + '</span></div></div>';
+    }).join('');
+    ensureSilkPrismLayers();
+  }
+
+  /* === LOG SAVINGS LOANS & CARD ROWS === */
+  function renderEntryLoansList() {
+    var el = document.getElementById('entry-loans-list'); if (!el) return;
+    el.innerHTML = LOANS.map(function(l) {
+      if (l.type === 'credit_card') {
+        var acct = l.fundedFrom === 'sbi_sav' ? 'SBI' : 'HDFC';
+        return '<div class="entry-liability-row"><label class="entry-liability-check"><input type="checkbox" id="chk-cc-paid" checked onchange="recalcFormLive(true)"><span class="entry-liability-text"><span class="entry-liability-name">' + escapeHtml(l.name) + '</span><span class="entry-liability-meta" style="color:var(--cyan-core);">' + (l.isLtf ? 'LTF · ' : '') + 'Paid from ' + acct + '</span></span></label><div class="entry-liability-actions"><input type="number" id="in-cc-bill" class="v2-inline-input" value="0" min="0" step="500" placeholder="Bill ₹" oninput="recalcFormLive(true)"></div></div>';
+      }
+      if (l.balance <= 0) {
+        return '<div class="entry-liability-row" style="border-color:rgba(52,211,153,0.22);"><span style="font-size:12.5px;font-weight:700;color:#FFF;">' + escapeHtml(l.name) + '</span><span class="glow-badge positive" style="font-size:10.5px;padding:3px 9px;">Closed (₹0)</span></div>';
+      }
+      return '<div class="entry-liability-row"><label class="entry-liability-check"><input type="checkbox" class="chk-loan-paid" data-loan-id="' + l.id + '" checked onchange="recalcFormLive(true)"><span class="entry-liability-text"><span class="entry-liability-name">' + escapeHtml(l.name) + '</span><span class="entry-liability-meta mono-num">EMI ' + formatIndian(l.emi, false) + ' · SBI</span></span></label><div class="entry-liability-actions"><button type="button" class="btn-compact cyan" onclick="openPartPayModal(\'' + l.id + '\')">Part Pay</button><button type="button" class="btn-compact rose" onclick="openPrecloseModal(\'' + l.id + '\',event)">Preclose</button></div></div>';
+    }).join('');
+  }
+  function getPendingDeductions() {
+    var pendingEmi = 0, pendingCc = 0;
+    document.querySelectorAll('.chk-loan-paid').forEach(function(chk) {
+      if (!chk.checked) {
+        var ln = LOANS.find(function(l) { return l.id === chk.getAttribute('data-loan-id'); });
+        if (ln && ln.balance > 0) pendingEmi += (Number(ln.emi) || 0);
+      }
+    });
+    var ccChk = document.getElementById('chk-cc-paid');
+    var ccBill = +(document.getElementById('in-cc-bill') ? document.getElementById('in-cc-bill').value : 0) || 0;
+    if (ccChk && !ccChk.checked && ccBill > 0) pendingCc = ccBill;
+    return { pendingEmi: pendingEmi, pendingCc: pendingCc };
+  }
+  function recalcFormLive(isUserInput) {
+    if (isUserInput) FORM_DIRTY = true;
+    if (!APP_STATE || !APP_STATE.latest) return;
+    var f = getFormValues(), prev = getPriorRecordForMonth(f.month) || APP_STATE.latest;
+    ['hdfcSav','hdfcDep','sbiSav','sbiDep','sbiPpf','epf','mf','gold','silver'].forEach(function(id, idx) {
+      var keys = ['hdfc_sav','hdfc_dep','sbi_sav','sbi_dep','sbi_ppf','epf','mf','gold','silver'];
+      updateDiffLabel('diff-' + id, f[keys[idx]], prev[keys[idx]]);
+    });
+    var pend = getPendingDeductions();
+    var subBank = f.hdfc_sav + f.hdfc_dep + f.sbi_sav + f.sbi_dep + f.sbi_ppf - pend.pendingEmi - pend.pendingCc;
+    var subMarket = f.mf + f.gold + f.silver, subEpf = f.epf;
+    var effGross = subBank + subMarket + subEpf, ls = getLoanSummaryClient(), trueNet = effGross - ls.loanDebt;
+    document.getElementById('sub-bank').innerText = formatIndian(subBank, false);
+    document.getElementById('sub-market').innerText = formatIndian(subMarket, false);
+    document.getElementById('sub-epf').innerText = formatIndian(subEpf, false);
+    document.getElementById('live-form-networth').innerText = formatIndian(trueNet, false);
+    var totalDiff = effGross - prev.net_worth, diffEl = document.getElementById('live-form-diff');
+    var livePct = prev.net_worth > 0 ? Number(((totalDiff / prev.net_worth) * 100).toFixed(2)) : 0;
+    if (Math.abs(totalDiff) < 1) { diffEl.innerText = '₹0 (0.0%)'; diffEl.className = 'glow-badge neutral'; }
+    else { diffEl.innerText = (totalDiff > 0 ? '+' : '-') + formatIndian(Math.abs(totalDiff), false) + ' (' + (livePct >= 0 ? '+' : '') + livePct.toFixed(1) + '%)'; diffEl.className = 'glow-badge ' + (totalDiff > 0 ? 'positive' : 'negative'); }
+  }
+  function submitMonthlyForm() {
+    var f = getFormValues(), pend = getPendingDeductions();
+    f.hdfc_sav = Math.max(0, Number((f.hdfc_sav - pend.pendingCc).toFixed(2)));
+    f.sbi_sav = Math.max(0, Number((f.sbi_sav - pend.pendingEmi).toFixed(2)));
+    var prior = getPriorRecordForMonth(f.month);
+    if (prior) {
+      var newTotal = f.hdfc_sav + f.hdfc_dep + f.sbi_sav + f.sbi_dep + f.sbi_ppf + f.epf + f.mf + f.gold + f.silver;
+      if (prior.net_worth > 0 && newTotal < prior.net_worth * 0.5) {
+        if (!window.confirm('Heads up: total wealth dropped >50% vs ' + formatMonthLabel(prior.monthIso) + '. Save anyway?')) return;
+      }
+    }
+    var btn = document.getElementById('btn-save');
+    btn.disabled = true; btn.classList.add('is-saving'); btn.innerText = 'Saving Snapshot...';
+    startLoadingHologram();
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(updatedData) {
+          btn.disabled = false; btn.classList.remove('is-saving'); btn.innerText = 'Save Snapshot';
+          stopLoadingHologram();
+          if (handleAuthError(updatedData)) return;
+          FORM_DIRTY = false;
+          if (document.getElementById('in-cc-bill')) document.getElementById('in-cc-bill').value = 0;
+          if (document.getElementById('chk-cc-paid')) document.getElementById('chk-cc-paid').checked = true;
+          showToast('Saved ' + f.month.substring(0, 7) + (pend.pendingEmi ? ' (−EMI SBI)' : '') + (pend.pendingCc ? ' (−CC HDFC)' : ''));
+          loadStateData(updatedData);
+          switchView('dashboard');
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false; btn.classList.remove('is-saving'); btn.innerText = 'Save Snapshot';
+          showToast('Error saving snapshot: ' + err); stopLoadingHologram();
+        })
+        .saveRecord(f, VAULT_SESSION_TOKEN);
+    } else {
+      setTimeout(function() { btn.disabled = false; btn.classList.remove('is-saving'); btn.innerText = 'Save Snapshot'; stopLoadingHologram(); showToast('Offline preview — changes not saved to cloud'); }, 400);
+    }
+  }
+
+  /* === HISTORY & MONTH DETAIL (True Net Worth + Loans) === */
+  function openMonthDetailOverlay(monthIso) {
+    if (!APP_STATE || !APP_STATE.records) return;
+    var m = APP_STATE.records.find(function(r) { return r.monthIso === monthIso; }); if (!m) return;
+    var debt = Number(m.debt) || 0, trueNet = m.trueNet != null ? m.trueNet : (m.net_worth - debt);
+    document.getElementById('month-detail-title').innerText = formatMonthLabel(m.monthIso) + ' Breakdown';
+    var gp = document.getElementById('month-detail-growth-pill');
+    gp.innerText = (m.monthlyChange >= 0 ? '+' : '') + formatIndian(m.monthlyChange, false) + ' (' + (m.monthlyChangePct >= 0 ? '+' : '') + (m.monthlyChangePct || 0).toFixed(2) + '%)';
+    gp.className = 'glow-badge ' + (m.monthlyChange >= 0 ? 'positive' : 'negative');
+    document.getElementById('month-detail-networth').innerText = formatIndian(trueNet, false);
+    var eb = document.getElementById('month-detail-edit-btn');
+    if (eb) eb.onclick = function() { closeMonthDetailOverlay(); editRecord(m.monthIso); };
+    document.getElementById('month-detail-pillars').innerHTML = [
+      ['Market Assets','MF',m.mf,'var(--emerald-bright)'],
+      ['Bullion','Au & Ag',m.gold + m.silver,'#FACC15'],
+      ['Bank & Deposits','FD & Sav',m.total_bank,'#FBBF24'],
+      ['Loans','Debt',-debt,'var(--rose-bright)']
+    ].map(function(it) { return '<div class="month-detail-pillar-card"><div class="pillar-title-row"><span>' + it[0] + '</span><span style="font-size:10px;opacity:0.8;">' + it[1] + '</span></div><div class="pillar-val" style="color:' + it[3] + ';">' + formatIndian(it[2], false) + '</div></div>'; }).join('');
+    document.getElementById('month-detail-items').innerHTML = [
+      ['Mutual Funds',m.mf,'#38BDF8'],['Gold Bullion',m.gold,'#FACC15'],['Silver Bullion',m.silver,'#94A3B8'],
+      ['HDFC Fixed Deposit',m.hdfc_dep,'#F59E0B'],['SBI Fixed Deposit',m.sbi_dep,'#FBBF24'],['EPF Balance',m.epf,'#A855F7'],
+      ['SBI PPF',m.sbi_ppf,'#C084FC'],['HDFC Savings',m.hdfc_sav,'#34D399'],['SBI Savings',m.sbi_sav,'#10B981'],
+      ['Active Loans',-debt,'#FB7185']
+    ].map(function(it) { return '<div class="month-detail-item-row"><span class="item-left"><span style="width:7px;height:7px;border-radius:50%;background:' + it[2] + ';box-shadow:0 0 6px ' + it[2] + ';flex-shrink:0;"></span><span>' + it[0] + '</span></span><span class="item-val">' + formatIndian(it[1], false) + '</span></div>'; }).join('');
+    var nb = document.getElementById('month-detail-note-box');
+    if (m.notes && m.notes.trim()) { document.getElementById('month-detail-note-text').innerText = m.notes.trim(); nb.style.display = 'block'; } else nb.style.display = 'none';
+    document.getElementById('month-detail-backdrop').classList.add('open');
+  }
+
+  /* === Click outside & Escape handling (wheel closes first!) === */
+  document.addEventListener('click', function(e) {
+    var wp = document.getElementById('global-wheel-popover');
+    if (wp && wp.classList.contains('open') && !wp.contains(e.target) && !(e.target.closest && e.target.closest('.roller-trigger'))) closeWheel();
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' || e.key === 'Esc') {
+      var wp = document.getElementById('global-wheel-popover');
+      if (wp && wp.classList.contains('open')) { closeWheel(); return; }
+      var fv = document.getElementById('chart-fullview-backdrop');
+      if (fv && fv.classList.contains('open')) { closeChartFullView(); return; }
+      if (document.getElementById('preclose-modal').classList.contains('open')) { closePrecloseModal(); return; }
+      if (document.getElementById('partpay-modal').classList.contains('open')) { closePartPayModal(); return; }
+      if (document.getElementById('add-loan-modal').classList.contains('open')) { closeAddLoanModal(); return; }
+      var db = document.getElementById('month-detail-backdrop');
+      if (db && db.classList.contains('open')) { closeMonthDetailOverlay(); return; }
+      var nb = document.getElementById('note-modal-backdrop');
+      if (nb && nb.classList.contains('open')) { closeNoteModal(); return; }
       closeMonthPopover();
     }
   });

@@ -236,6 +236,10 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
           Yearly View
         </button>
+        <button type="button" class="nav-pill-btn" data-view="loans" onclick="switchView('loans')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+          Loans <span class="nav-loan-dot" id="nav-loan-badge">0</span>
+        </button>
         <button type="button" class="nav-pill-btn" data-view="simulator" onclick="switchView('simulator')">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
           Simulator & Goals
@@ -260,28 +264,47 @@
       <!-- Focal Hero Slab with Subsurface Cyan & Emerald Glow -->
       <section class="liquid-slab hero-bento focal-glow-cyan reveal-item">
         <div class="hero-header-row">
-          <div>
+          <div class="hero-identity-col">
             <div class="eyebrow-tag">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
-              Total Portfolio Wealth
+              <span id="hero-eyebrow-text">True Net Worth (Assets − Loans)</span>
             </div>
             <div class="hero-number-glow" id="hero-networth">₹ --</div>
-            <div class="pill-row" style="flex-wrap: wrap; gap: 8px;">
-              <span class="glow-badge positive" id="hero-change-badge">+₹ -- (+0.00%) this month</span>
-              <span class="glow-badge" id="hero-ytd-badge" style="background: rgba(56, 189, 248, 0.12); color: var(--cyan-core); border: 1px solid rgba(56, 189, 248, 0.3);">+0.00% this year</span>
-              <span class="glow-badge" id="hero-yoy-badge" style="background: rgba(168, 85, 247, 0.12); color: #C084FC; border: 1px solid rgba(168, 85, 247, 0.3);">+0.00% past 1 year</span>
-              <span class="glow-badge neutral" id="hero-latest-month">Oct 2026</span>
+          </div>
+          <div class="hero-actions-col">
+            <div class="segment-well" id="hero-mode-well">
+              <button type="button" class="segment-btn active" id="btn-hero-net" onclick="setHeroMode('net')">Net Worth</button>
+              <button type="button" class="segment-btn" id="btn-hero-assets" onclick="setHeroMode('assets')">Assets</button>
+              <button type="button" class="segment-btn" id="btn-hero-loans" onclick="setHeroMode('loans')">Loans</button>
+            </div>
+            <div class="hero-cta-row">
+              <button type="button" class="btn-subtle" onclick="switchView('simulator')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12h4l3-9 4 18 3-9h6"></path></svg>
+                <span>Project Future</span>
+              </button>
+              <button type="button" class="btn-emissive" onclick="switchView('entry')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                <span>Log Month</span>
+              </button>
             </div>
           </div>
-          <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-            <button type="button" class="btn-subtle" onclick="switchView('simulator')">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12h4l3-9 4 18 3-9h6"></path></svg>
-              <span>Project Future</span>
-            </button>
-            <button type="button" class="btn-emissive" onclick="switchView('entry')">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-              <span>Log Month</span>
-            </button>
+        </div>
+        <div class="pill-row hero-pill-row">
+          <span class="glow-badge positive" id="hero-change-badge">+₹ -- (+0.00%) this month</span>
+          <span class="glow-badge" id="hero-ytd-badge" style="background: rgba(56, 189, 248, 0.12); color: var(--cyan-core); border: 1px solid rgba(56, 189, 248, 0.3);">+0.00% this year</span>
+          <span class="glow-badge" id="hero-yoy-badge" style="background: rgba(168, 85, 247, 0.12); color: #C084FC; border: 1px solid rgba(168, 85, 247, 0.3);">+0.00% past 1 year</span>
+          <span class="glow-badge neutral" id="hero-latest-month">Oct 2026</span>
+        </div>
+        <div class="hero-bridge-row">
+          <div class="hero-bridge-bar">
+            <i id="hero-bridge-assets" style="width: 100%; background: linear-gradient(90deg, #0284C7, #34D399);"></i>
+            <i id="hero-bridge-loans" style="width: 0%; background: linear-gradient(90deg, #BE123C, #FB7185);"></i>
+          </div>
+          <div class="hero-bridge-meta">
+            <span>Assets <strong id="hero-br-assets" style="color: var(--emerald-bright);">₹ --</strong></span>
+            <span>Loans <strong id="hero-br-loans" style="color: var(--rose-bright);">-₹ --</strong></span>
+            <span>Owned <strong id="hero-br-owned" style="color: var(--cyan-core);">--%</strong></span>
+            <span id="hero-br-free" style="color: var(--amber-bright); font-weight: 700;">Debt-free --</span>
           </div>
         </div>
       </section>
@@ -339,9 +362,26 @@
           </div>
         </div>
 
+        <div class="liquid-slab interactive-lift pillar-card clickable-loan reveal-item stagger-4" onclick="switchView('loans')" title="Open Loans & Prepay">
+          <div class="pillar-top">
+            <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--rose-bright);">Debt &amp; Card</span>
+            <div class="pillar-icon" style="color: var(--rose-bright);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+            </div>
+          </div>
+          <div class="pillar-val mono-num" id="kpi-loans" style="color: var(--rose-bright);">₹ --</div>
+          <div class="pillar-bar-well">
+            <div class="pillar-bar-fill" id="bar-loans" style="width: 0%; background: linear-gradient(90deg, #BE123C, #FB7185); box-shadow: 0 0 10px var(--rose-glow);"></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; margin-top: 4px;">
+            <span style="color: var(--text-muted);" id="kpi-loans-apr">--% APR</span>
+            <span id="kpi-loans-paid" style="font-weight: 700; color: var(--emerald-bright);">--% paid</span>
+          </div>
+        </div>
+
         <div class="liquid-slab interactive-lift pillar-card reveal-item stagger-4">
           <div class="pillar-top">
-            <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--cyan-core);">This Month's Change</span>
+            <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--cyan-core);">Monthly Change</span>
             <div class="pillar-icon" style="color: var(--cyan-core);">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
@@ -384,9 +424,21 @@
                   <span class="label-full">Total Curve</span>
                   <span class="label-short">Total</span>
                 </button>
+                <button type="button" class="segment-btn" id="btn-mode-netdebt" onclick="setTrajectoryMode('netdebt')">
+                  <span class="label-full">Net vs Loans</span>
+                  <span class="label-short">Net/Debt</span>
+                </button>
+                <button type="button" class="segment-btn" id="btn-mode-mix" onclick="setTrajectoryMode('mix')">
+                  <span class="label-full">Mix %</span>
+                  <span class="label-short">Mix %</span>
+                </button>
               </div>
+              <button type="button" class="roller-trigger" id="btn-rng-roller" onclick="openWheel('range', this, event)">
+                <span class="rt-k">Duration:</span><span class="rt-v" id="lbl-rng-roller">All</span><span style="opacity:0.65;">▾</span>
+              </button>
             </div>
           </div>
+          <div class="chart-kpi-strip" id="traj-kpi-strip"></div>
           <div class="canvas-holder" style="min-height: 270px;">
             <div class="chart-timeline-inner" style="height: 270px;">
               <canvas id="chart-networth"></canvas>
@@ -395,10 +447,16 @@
         </div>
 
         <div class="liquid-slab reveal-item">
-          <div class="chart-header">
+          <div class="chart-header" style="align-items: center;">
             <div class="chart-title-group">
               <h3>Detailed Asset Split</h3>
-              <p>Current weight across 7 grouped categories (9 accounts)</p>
+              <p id="alloc-subtitle">Hover a slice for exact share · 7 groups</p>
+            </div>
+            <div class="chart-header-actions">
+              <div class="segment-well" id="alloc-mode-well">
+                <button type="button" class="segment-btn active" id="btn-alloc-accounts" onclick="setAllocMode('accounts')">7 Groups</button>
+                <button type="button" class="segment-btn" id="btn-alloc-pillars" onclick="setAllocMode('pillars')">3 Pillars</button>
+              </div>
             </div>
           </div>
           <div class="canvas-holder" style="min-height: 270px;">
@@ -442,8 +500,13 @@
                 <span class="label-short">Bank/Repo</span>
               </button>
             </div>
+            <div class="segment-well" id="rx-scale-well">
+              <button type="button" class="segment-btn active" id="btn-rx-raw" onclick="setReactionScale('raw')">Raw</button>
+              <button type="button" class="segment-btn" id="btn-rx-pct" onclick="setReactionScale('pct')">%</button>
+            </div>
           </div>
         </div>
+        <div class="chart-kpi-strip" id="rx-kpi-strip" style="display:none;"></div>
         <div class="canvas-holder" style="min-height: 290px;">
           <div class="chart-timeline-inner" style="height: 290px;">
             <canvas id="chart-reaction"></canvas>
@@ -468,10 +531,17 @@
             <p>Month-by-month net additions from fresh savings and market movement</p>
           </div>
           <div class="chart-header-actions">
-            <span class="glow-badge positive">Monthly Additions vs Dips</span>
+            <div class="segment-well" id="mc-unit-well">
+              <button type="button" class="segment-btn active" id="btn-mc-inr" onclick="setMcUnit('inr')">₹</button>
+              <button type="button" class="segment-btn" id="btn-mc-pct" onclick="setMcUnit('pct')">%</button>
+            </div>
+            <button type="button" class="roller-trigger" id="btn-mc-roller" onclick="openWheel('mcavg', this, event)" title="Select rolling average window (2M–12M)">
+              <span class="rt-k">Avg:</span><span class="rt-v" id="lbl-mc-roller">Off</span><span style="opacity:0.65;">▾</span>
+            </button>
           </div>
         </div>
-        <div class="canvas-holder" style="min-height: 210px;">
+        <div class="chart-kpi-strip" id="mc-kpi-strip"></div>
+        <div class="canvas-holder" style="min-height: 220px;">
           <div class="chart-timeline-inner" style="height: 210px;">
             <canvas id="chart-monthly-change"></canvas>
           </div>
@@ -483,6 +553,74 @@
          VIEW 2: YEARLY VIEW (Year-by-Year Summary & Category Breakdown)
          ====================================================================== -->
     <main id="view-yearly" class="view-section">
+      <!-- Monthly Drilldown Panel (shown when a specific year is clicked) -->
+      <section id="yearly-monthly-panel" style="display: none; flex-direction: column; gap: 14px;">
+        <div class="liquid-slab focal-glow-cyan">
+          <div class="chart-header" style="margin-bottom: 10px; align-items: center;">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+              <button type="button" class="btn-compact" onclick="closeYearMonthlyView()">← All Years</button>
+              <div class="chart-title-group">
+                <h3 id="ym-title">2026 Monthly View</h3>
+                <p id="ym-sub">Click any month row for full breakdown</p>
+              </div>
+            </div>
+            <div class="segment-well" id="ym-year-switcher"></div>
+          </div>
+          <div class="loans-kpi-grid" id="ym-kpis"></div>
+        </div>
+
+        <div class="liquid-slab">
+          <div class="chart-header" style="align-items: center;">
+            <div class="chart-title-group">
+              <h3 id="ym-chart-title">Monthly Net Worth &amp; Loans</h3>
+              <p id="ym-chart-sub">Smooth curve with optional rolling average</p>
+            </div>
+            <div class="chart-header-actions">
+              <div class="segment-well">
+                <button type="button" class="segment-btn active" id="btn-ym-net" onclick="setYearMonthlyMode('net')">Net vs Loans</button>
+                <button type="button" class="segment-btn" id="btn-ym-chg" onclick="setYearMonthlyMode('chg')">Monthly Δ</button>
+              </div>
+              <button type="button" class="roller-trigger" id="btn-ym-avg" onclick="openWheel('ymavg', this, event)" title="Select rolling average window (2M–12M)">
+                <span class="rt-k">Avg:</span><span class="rt-v" id="lbl-ym-avg">Off</span><span style="opacity:0.65;">▾</span>
+              </button>
+            </div>
+          </div>
+          <div class="canvas-holder" style="min-height: 250px;">
+            <div class="chart-timeline-inner" style="height: 250px;">
+              <canvas id="chart-year-monthly"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="liquid-slab">
+          <div class="chart-header">
+            <div class="chart-title-group">
+              <h3 id="ym-table-title">Month-by-Month Breakdown</h3>
+              <p>Click any row to inspect accounts &amp; notes</p>
+            </div>
+          </div>
+          <div class="tbl-wrap" style="overflow-x:auto;border-radius:14px;background:var(--glass-well);box-shadow:var(--ao-recessed-well);padding:4px;">
+            <table style="width:100%;border-collapse:separate;border-spacing:0 4px;min-width:720px;font-size:12px;text-align:center;">
+              <thead>
+                <tr style="border-bottom:1px solid rgba(255,255,255,0.08);color:var(--text-muted);">
+                  <th style="padding:10px;text-align:left;">Month</th>
+                  <th style="padding:10px;">Bank &amp; FDs</th>
+                  <th style="padding:10px;">EPF</th>
+                  <th style="padding:10px;">Mutual Funds</th>
+                  <th style="padding:10px;">Gold &amp; Silver</th>
+                  <th style="padding:10px;color:var(--rose-bright);">Loans</th>
+                  <th style="padding:10px;color:var(--cyan-core);">True Net Worth</th>
+                  <th style="padding:10px;color:var(--emerald-bright);">MoM Δ</th>
+                  <th style="padding:10px;">vs Yr Avg</th>
+                </tr>
+              </thead>
+              <tbody id="ym-table-body" class="mono-num"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <div id="yearly-overview-wrap" style="display:flex;flex-direction:column;gap:16px;">
       <section class="liquid-slab focal-glow-cyan">
         <div class="chart-header" style="margin-bottom: 4px;">
           <div class="chart-title-group">
@@ -553,6 +691,118 @@
           </table>
         </div>
       </section>
+      </div>
+    </main>
+
+    <!-- ======================================================================
+         VIEW: LOANS & PREPAYMENT
+         ====================================================================== -->
+    <main id="view-loans" class="view-section">
+      <section class="liquid-slab focal-glow-cyan">
+        <div class="chart-header" style="margin-bottom: 4px; align-items: center;">
+          <div class="chart-title-group">
+            <h3>Loans &amp; Prepayment</h3>
+            <p>Active liabilities and live prepayment simulator</p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <button type="button" class="btn-emissive" onclick="openAddLoanModal()">+ Add Loan</button>
+          </div>
+        </div>
+        <div class="loans-kpi-grid">
+          <div>
+            <div style="font-size: 10.5px; color: var(--rose-bright); text-transform: uppercase; font-weight: 800;">Total Debt</div>
+            <div class="mono-num" style="font-size: 20px; font-weight: 800; color: var(--rose-bright); margin-top: 3px;" id="ln-sum-debt">₹ --</div>
+            <div style="font-size: 11px; color: var(--text-muted);" id="ln-sum-apr">--% APR</div>
+          </div>
+          <div>
+            <div style="font-size: 10.5px; color: var(--cyan-core); text-transform: uppercase; font-weight: 800;">Monthly EMI</div>
+            <div class="mono-num" style="font-size: 20px; font-weight: 800; color: #FFF; margin-top: 3px;" id="ln-sum-emi">₹ --</div>
+            <div style="font-size: 11px; color: var(--text-muted);" id="ln-sum-count">-- active</div>
+          </div>
+          <div>
+            <div style="font-size: 10.5px; color: var(--emerald-bright); text-transform: uppercase; font-weight: 800;">Principal / Mo</div>
+            <div class="mono-num" style="font-size: 20px; font-weight: 800; color: var(--emerald-bright); margin-top: 3px;" id="ln-sum-prin">₹ --</div>
+            <div style="font-size: 11px; color: var(--text-muted);" id="ln-sum-int">₹ -- interest</div>
+          </div>
+          <div>
+            <div style="font-size: 10.5px; color: var(--amber-bright); text-transform: uppercase; font-weight: 800;">Debt-Free</div>
+            <div class="mono-num" style="font-size: 20px; font-weight: 800; color: var(--amber-bright); margin-top: 3px;" id="ln-sum-free">--</div>
+            <div style="font-size: 11px; color: var(--text-muted);" id="ln-sum-left">-- left</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="loans-cards-grid" id="loans-cards-container"></section>
+
+      <section class="liquid-slab loans-detail-panel-wrap" id="loans-detail-panel" style="display: none;">
+        <button type="button" class="btn-fullview-close loans-panel-close" onclick="closeLoansDrawer()" title="Close Panel" aria-label="Close Panel"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+        <div class="prepay-layout" id="prepay-simulator-wrap">
+          <div class="prepay-col">
+            <div class="chart-header" style="margin-bottom: 10px; align-items: center;">
+              <div class="chart-title-group">
+                <h3 id="pp-loan-title">Prepay Simulator</h3>
+                <p id="pp-loan-meta">--</p>
+              </div>
+              <div class="segment-well">
+                <button type="button" class="segment-btn active" id="btn-pp-tenure" onclick="setPrepayMode('reduce_tenure')">Cut Tenure</button>
+                <button type="button" class="segment-btn" id="btn-pp-emi" onclick="setPrepayMode('reduce_emi')">Cut EMI</button>
+              </div>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-top">
+                <span class="slider-label">One-Time Lump Sum</span>
+                <label class="pp-num-wrap"><span>₹</span><input type="number" id="in-pp-lump" class="pp-num-input" min="0" step="1000" value="100000" oninput="syncPrepayInput('lump', this.value)"></label>
+              </div>
+              <input type="range" id="pp-lump" class="liquid-slider" min="0" max="500000" step="5000" value="100000" oninput="syncPrepaySlider('lump', this.value)">
+            </div>
+            <div class="slider-group" style="margin-top: 10px;">
+              <div class="slider-top">
+                <span class="slider-label">Extra Monthly Payment</span>
+                <label class="pp-num-wrap"><span>₹</span><input type="number" id="in-pp-extra" class="pp-num-input" min="0" step="500" value="5000" oninput="syncPrepayInput('extra', this.value)"><span>/mo</span></label>
+              </div>
+              <input type="range" id="pp-extra" class="liquid-slider" min="0" max="50000" step="500" value="5000" oninput="syncPrepaySlider('extra', this.value)">
+            </div>
+            <div class="slider-group" style="margin-top: 10px;">
+              <div class="slider-top">
+                <span class="slider-label">Annual Step-Up</span>
+                <label class="pp-num-wrap"><input type="number" id="in-pp-step" class="pp-num-input narrow" min="0" max="100" step="0.5" value="5" oninput="syncPrepayInput('step', this.value)"><span>%/yr</span></label>
+              </div>
+              <input type="range" id="pp-step" class="liquid-slider" min="0" max="20" step="0.5" value="5" oninput="syncPrepaySlider('step', this.value)">
+            </div>
+
+            <div class="prepay-impact-row">
+              <div class="prepay-impact-box"><div class="k">Interest Saved</div><div class="v" style="color: var(--emerald-bright);" id="pp-saved">₹0</div></div>
+              <div class="prepay-impact-box"><div class="k" id="pp-second-k">Time Saved</div><div class="v" style="color: var(--cyan-core);" id="pp-second-v">0m</div></div>
+              <div class="prepay-impact-box"><div class="k" id="pp-pen-k">Part-Prepay Fee</div><div class="v" style="color: var(--emerald-bright);" id="pp-pen">₹0</div></div>
+            </div>
+            <div id="pp-sbi-note" style="font-size: 11px; color: var(--text-muted); margin-top: 8px;"></div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 12px 0;">
+              <span class="glow-badge neutral" id="pp-invest-badge" style="font-size: 11px;">--</span>
+              <button type="button" class="btn-compact" onclick="openEditLoanModal(SELECTED_LOAN_ID, event)">Edit Loan Terms</button>
+            </div>
+            <div id="pp-preclose-quote" class="prepay-quote-box"></div>
+          </div>
+
+          <div class="prepay-col prepay-col-right">
+            <div class="chart-header" style="margin-bottom: 10px;">
+              <div class="chart-title-group">
+                <h3 id="pp-chart-title">Balance &amp; Payoff Timeline</h3>
+                <p id="pp-chart-sub">Vertical markers show tenure end &amp; ₹0 penalty-free preclose date</p>
+              </div>
+              <span class="glow-badge positive" id="pp-date-badge">--</span>
+            </div>
+            <div class="canvas-holder">
+              <div class="chart-timeline-inner">
+                <canvas id="chart-prepay"></canvas>
+              </div>
+            </div>
+            <div class="chart-kpi-strip" id="pp-order-strip" style="margin-top: 10px; margin-bottom: 0;"></div>
+          </div>
+        </div>
+        <div id="card-detail-wrap" style="display: none;"></div>
+      </section>
     </main>
 
     <!-- ======================================================================
@@ -603,6 +853,22 @@
               </div>
               <input type="range" id="sim-rate" class="liquid-slider" min="6" max="18" step="0.5" value="11.5" oninput="runYearSimulator()">
             </div>
+
+            <div class="slider-group">
+              <div class="slider-top">
+                <span class="slider-label">Extra Loan Prepay</span>
+                <span class="slider-readout" id="val-sim-prepay" style="color: var(--rose-bright);">₹ 0 / mo</span>
+              </div>
+              <input type="range" id="sim-prepay" class="liquid-slider" min="0" max="40000" step="2500" value="0" oninput="runYearSimulator()">
+            </div>
+
+            <div class="sim-wheel-row">
+              <span class="slider-label" style="font-size:12px;">Preclose Car Loan</span>
+              <button type="button" class="roller-trigger" id="btn-sim-preclose-roller" onclick="openWheel('simpre', this, event)">
+                <span class="rt-v" id="lbl-sim-preclose">Keep Running</span><span style="opacity:0.65;">▾</span>
+              </button>
+            </div>
+            <div id="sim-preclose-note" class="mono-num" style="font-size:11px;color:var(--text-muted);line-height:1.45;"></div>
           </div>
 
           <!-- Output Column -->
@@ -891,6 +1157,15 @@
               </div>
             </div>
 
+            <!-- 3.5 Loans & Credit Card (Separate card inside Column 2 for equal left/right height) -->
+            <div class="liquid-slab" id="entry-loans-card">
+              <div style="margin-bottom: 10px; font-size: 12.5px; font-weight: 800; color: var(--rose-bright); text-transform: uppercase; letter-spacing: 0.5px;">Loans &amp; Credit Card</div>
+              <div id="entry-loans-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="entry-notes-full">
             <!-- 4. Notes -->
             <div class="liquid-slab">
               <div style="margin-bottom: 8px; font-size: 12.5px; font-weight: 800; color: var(--cyan-core); text-transform: uppercase; letter-spacing: 0.5px;">Monthly Notes (Optional)</div>
@@ -901,7 +1176,6 @@
               <button type="button" class="btn-subtle btn-log-action btn-log-reset" onclick="resetFormToDefaults()">Reset Form</button>
               <button type="button" class="btn-emissive btn-log-action btn-log-save" id="btn-save" onclick="submitMonthlyForm()">Save Snapshot</button>
             </div>
-          </div>
         </div>
       </div>
     </main>
@@ -936,6 +1210,10 @@
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="3" y1="10" x2="21" y2="10"></line></svg>
       <span>Yearly</span>
     </button>
+    <button type="button" class="dock-btn" data-view="loans" onclick="switchView('loans')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+      <span>Loans</span>
+    </button>
     <button type="button" class="dock-btn" data-view="simulator" onclick="switchView('simulator')">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
       <span>Simulator</span>
@@ -961,7 +1239,7 @@
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
       <span>Undo</span>
     </button>
-    <button type="button" class="undo-dismiss-btn" onclick="commitPendingDeletionNow()" title="Dismiss">✕</button>
+    <button type="button" class="undo-dismiss-btn btn-fullview-close" onclick="commitPendingDeletionNow()" title="Dismiss" aria-label="Dismiss"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
     <div class="undo-progress-bar" id="undo-progress-bar"></div>
   </div>
 
@@ -1005,7 +1283,7 @@
     <div class="liquid-modal-dialog month-detail-dialog" onclick="event.stopPropagation()">
       <!-- Top-Right Pinned Close Button -->
       <button type="button" class="btn-overlay-close" onclick="closeMonthDetailOverlay()" title="Close Breakdown" aria-label="Close Breakdown">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
         </svg>
@@ -1055,7 +1333,7 @@
   <div id="note-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="note-modal-title" class="liquid-modal-backdrop" onclick="if(event.target===this) closeNoteModal()">
     <div class="liquid-modal-dialog note-modal-dialog" onclick="event.stopPropagation()">
       <button type="button" class="btn-overlay-close" onclick="closeNoteModal()" title="Close Note" aria-label="Close Note">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
         </svg>
@@ -1100,6 +1378,113 @@
       </div>
     </div>
   </div>
+
+
+<div class="v2-modal-bg" id="add-loan-modal" onclick="if(event.target===this)closeAddLoanModal()">
+  <div class="liquid-slab" style="width: min(520px, 100%); max-height: 90vh; overflow-y: auto; padding: 22px 24px;">
+    <div class="chart-header" style="margin-bottom: 6px; align-items: center;">
+      <div class="chart-title-group"><h3 id="nl-modal-title">Add New Loan</h3><p id="nl-modal-sub">Customize amount, rate, tenure, EMI &amp; penalty-free preclosure duration</p></div>
+      <button type="button" class="btn-fullview-close" onclick="closeAddLoanModal()" title="Close" aria-label="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+    </div>
+    <div class="v2-modal-grid">
+      <div class="v2-field" style="grid-column: 1 / -1;"><label>Loan / Card Name</label><input id="nl-name" placeholder="e.g. SBI Car Loan — Creta King IVT"></div>
+      <div class="v2-field"><label>Type</label>
+        <select id="nl-type" onchange="toggleLoanModalFields()">
+          <option value="car" selected>Car Loan</option>
+          <option value="home">Home Loan</option>
+          <option value="personal">Personal Loan</option>
+          <option value="education">Education Loan</option>
+          <option value="gold">Gold Loan</option>
+          <option value="credit_card">Credit Card</option>
+        </select>
+      </div>
+      <div class="v2-field nl-term-only"><label>Rate Type</label>
+        <select id="nl-rate-type">
+          <option value="Fixed">Fixed</option>
+          <option value="Floating">Floating</option>
+        </select>
+      </div>
+      <div class="v2-field nl-term-only"><label>Original Loan Amount (₹)</label><input type="number" id="nl-orig" min="0" step="1000" value="400000"></div>
+      <div class="v2-field"><label id="nl-bal-lbl">Current Balance (₹)</label><input type="number" id="nl-bal" min="0" step="500" value="300000"></div>
+      <div class="v2-field nl-term-only"><label>Interest Rate (% p.a.)</label><input type="number" id="nl-rate" min="0" max="50" value="9.5" step="0.05"></div>
+      <div class="v2-field nl-term-only"><label>Monthly EMI (₹)</label>
+        <div class="v2-field-row-inline">
+          <input type="number" id="nl-emi" min="0" step="100" placeholder="Auto">
+          <button type="button" class="btn-compact cyan" onclick="autoFillLoanModalEmi()" title="Calculate EMI from balance, rate & remaining months">Auto</button>
+        </div>
+      </div>
+      <div class="v2-field nl-term-only"><label>Total Tenure (Months)</label><input type="number" id="nl-total-mos" min="1" value="36"></div>
+      <div class="v2-field nl-term-only"><label>Months Completed</label><input type="number" id="nl-done-mos" min="0" value="0"></div>
+      <div class="v2-field nl-term-only"><label>Start Date</label><input type="date" id="nl-start-date" value="2025-12-16"></div>
+      <div class="v2-field nl-term-only"><label>Part-Pay Penalty (%)</label><input type="number" id="nl-part-pen" min="0" max="20" value="0" step="0.1"></div>
+      <div class="v2-field nl-term-only"><label>Foreclosure Penalty (%)</label><input type="number" id="nl-pen" min="0" max="20" value="2.36" step="0.01"></div>
+      <div class="v2-field nl-term-only"><label>Free Preclose After (Mo)</label><input type="number" id="nl-free-after" min="0" max="360" step="1" value="24"></div>
+      <div class="v2-field-note-full nl-term-only">Set <strong style="color:#E2E8F0;">Free Preclose After (Mo)</strong> to <strong style="color:var(--emerald-bright);">0</strong> for penalty-free anytime, or <strong style="color:var(--cyan-core);">24</strong> for after 2 years (auto-computes exact date from Start Date).</div>
+      <div class="v2-field nl-cc-only" style="display:none;"><label>Tracking Since</label><input id="nl-cc-start" placeholder="e.g. From Dec 2026"></div>
+      <div class="v2-field nl-cc-only" style="display:none;"><label>Paid From Account</label>
+        <select id="nl-cc-acct">
+          <option value="hdfc_sav">HDFC Savings</option>
+          <option value="sbi_sav">SBI Savings</option>
+        </select>
+      </div>
+      <div class="v2-field nl-cc-only" style="display:none;"><label>Revolving APR (%)</label><input type="number" id="nl-cc-apr" min="0" max="60" step="0.1" value="43.2"></div>
+      <div class="v2-field nl-cc-only" style="display:none;"><label>Card Fee Type</label><label class="v2-ltf-toggle-cell"><input type="checkbox" id="nl-cc-ltf" checked><span>Lifetime Free (LTF)</span></label></div>
+    </div>
+    <div class="v2-modal-actions" style="justify-content: space-between;">
+      <button type="button" class="btn-danger-glass" id="nl-delete-btn" style="display:none;" onclick="deleteEditingLoan()">Delete</button>
+      <div style="display:flex;gap:10px;margin-left:auto;">
+        <button type="button" class="btn-subtle" onclick="closeAddLoanModal()">Cancel</button>
+        <button type="button" class="btn-emissive" id="nl-save-btn" onclick="saveNewLoan()">Add Loan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="v2-modal-bg" id="partpay-modal" onclick="if(event.target===this)closePartPayModal()">
+  <div class="liquid-slab" style="width: min(410px, 100%); padding: 22px 24px;">
+    <div class="chart-header" style="margin-bottom: 10px; align-items: center;">
+      <div class="chart-title-group"><h3 id="ppm-title">Part Payment</h3><p id="ppm-sub">Reduces principal while keeping loan active</p></div>
+      <button type="button" class="btn-fullview-close" onclick="closePartPayModal()" title="Close" aria-label="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+    </div>
+    <div class="v2-field" style="margin-bottom: 10px;">
+      <label>Part Payment Amount (₹)</label>
+      <input type="number" id="ppm-amount" min="0" step="1000" value="50000" oninput="updatePartPayModal()">
+    </div>
+    <div id="ppm-fee-note" class="mono-num" style="font-size: 11.5px; color: var(--emerald-bright); margin-bottom: 12px;">Part-payment fee: ₹0</div>
+    <label class="entry-liability-check" style="font-size:12px;color:var(--text-secondary);margin-bottom:4px;">
+      <input type="checkbox" id="ppm-deduct-sbi" checked>
+      Deduct from SBI Savings
+    </label>
+    <div class="v2-modal-actions">
+      <button type="button" class="btn-subtle" onclick="closePartPayModal()">Cancel</button>
+      <button type="button" class="btn-emissive" onclick="applyPartPayModal()">Apply Part Payment</button>
+    </div>
+  </div>
+</div>
+
+<div class="v2-modal-bg" id="preclose-modal" onclick="if(event.target===this)closePrecloseModal()">
+  <div class="liquid-slab" style="width: min(440px, 100%); padding: 22px 24px;">
+    <div class="chart-header" style="margin-bottom: 6px; align-items: center;">
+      <div class="chart-title-group"><h3 id="pc-title">Preclose Loan</h3><p id="pc-subtitle">--</p></div>
+      <button type="button" class="btn-fullview-close" onclick="closePrecloseModal()" title="Close" aria-label="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+    </div>
+    <div style="background: var(--glass-well); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px;">
+      <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted);">Outstanding Principal</span><strong class="mono-num" id="pc-prin">₹0</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted);" id="pc-fee-lbl">Foreclosure Fee</span><strong class="mono-num" id="pc-fee">₹0</strong></div>
+      <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);"><span style="font-weight:700;">Total Payoff Today</span><strong class="mono-num" style="color:var(--cyan-core);font-size:16px;" id="pc-total">₹0</strong></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:var(--text-muted);">Future Interest Avoided</span><strong class="mono-num" style="color:var(--emerald-bright);" id="pc-saved">₹0</strong></div>
+    </div>
+    <div id="pc-rule-note" style="font-size:11.5px;color:var(--amber-bright);margin-top:10px;"></div>
+    <label class="entry-liability-check" style="margin-top:10px;font-size:12px;color:var(--text-secondary);">
+      <input type="checkbox" id="pc-deduct-sbi" checked>
+      Deduct payoff from SBI Savings
+    </label>
+    <div class="v2-modal-actions">
+      <button type="button" class="btn-subtle" onclick="closePrecloseModal()">Cancel</button>
+      <button type="button" class="btn-danger-glass" onclick="confirmPrecloseLoan()">Confirm Preclose</button>
+    </div>
+  </div>
+</div>
 
   <?!= include('Scripts'); ?>
 </body>
