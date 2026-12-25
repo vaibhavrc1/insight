@@ -7278,6 +7278,12 @@ function observeRevealItems() {
       LAST_RENDER_T = now;
       var dt = Math.min(0.08, Math.max(0.01, (now - LAST_PHYS_T) / 1000));
       LAST_PHYS_T = now;
+      if (WORLD_BLOOM_T0 > 0) {
+        var bu = Math.max(0, Math.min(1, (now - WORLD_BLOOM_T0) / 1650));
+        var wOp = 0.14 + 0.86 * (1 - Math.pow(1 - bu, 3));
+        canvas.style.opacity = bu >= 1 ? '' : wOp.toFixed(3);
+        if (bu >= 1) WORLD_BLOOM_T0 = 0;
+      }
 
       refreshDomCache(now);
       ctx.clearRect(0, 0, W, H);
@@ -7572,23 +7578,25 @@ function observeRevealItems() {
     // Hook tab switches / PIN unlock / modal updates directly into ambient cache refresh
     window.triggerUnifiedGlassFlare = function() { ensureEnvLayers(); CACHE_AT = 0; };
 
-    // V120: First-arrival Dashboard Entrance Choreography + Theme Living Moment
+    // V121: Twilight Awakening — gentle ~2.2s first-arrival bloom + veil lift + ambient moment
     var DASH_ENTRANCE_PLAYED = false;
     var DASH_CLEANUP_TIMER = 0;
+    var DASH_VEIL_TIMER = 0;
     var HERO_COUNT_TOKEN = 0;
+    var WORLD_BLOOM_T0 = 0;
     window.__resetDashEntrance = function() { DASH_ENTRANCE_PLAYED = false; };
     window.__cancelHeroCountUp = function() { HERO_COUNT_TOKEN++; };
     window.__envThemeEntranceMoment = function() {
       if (THEME === 'firefly') {
         var f = FIREFLIES[0];
-        f.state = 'glow'; f.timer = 0.25; f.dur = 5.4;
+        f.state = 'glow'; f.timer = 0.15; f.dur = 6.2;
         f.x = rand(W * 0.24, W * 0.72); f.y = rand(H * 0.22, H * 0.46);
       } else if (THEME === 'ocean') {
         var w = WISPS[0];
-        w.state = 'glow'; w.timer = 0.9; w.dur = 8.4;
-        w.x = rand(W * 0.26, W * 0.74); w.y = rand(H * 0.42, H * 0.68);
+        w.state = 'glow'; w.timer = 0.8; w.dur = 9.0;
+        w.x = rand(W * 0.26, W * 0.74); w.y = rand(H * 0.44, H * 0.70);
       } else if (THEME === 'nightsky') {
-        SKY_EVENT = { kind: 'meteor', t0: performance.now(), dur: 1450, x0: rand(W * 0.14, W * 0.46), y0: rand(H * 0.05, H * 0.18), dx: rand(340, 480), dy: rand(110, 175) };
+        SKY_EVENT = { kind: 'meteor', t0: performance.now(), dur: 1600, x0: rand(W * 0.14, W * 0.46), y0: rand(H * 0.05, H * 0.18), dx: rand(340, 480), dy: rand(110, 175) };
       }
     };
     window.playDashboardEntrance = function(once) {
@@ -7598,38 +7606,54 @@ function observeRevealItems() {
       var body = document.body;
       body.classList.remove('dash-entering');
       if (DASH_CLEANUP_TIMER) clearTimeout(DASH_CLEANUP_TIMER);
-      void body.offsetWidth; // clean restart if replayed
+      if (DASH_VEIL_TIMER) clearTimeout(DASH_VEIL_TIMER);
+
+      // Soft midnight veil slowly lifts while the living sky/ocean blooms out of darkness
+      var oldVeil = document.getElementById('env-arrival-veil');
+      if (oldVeil && oldVeil.parentNode) oldVeil.parentNode.removeChild(oldVeil);
+      var veil = document.createElement('div');
+      veil.id = 'env-arrival-veil';
+      veil.setAttribute('aria-hidden', 'true');
+      body.appendChild(veil);
+      canvas.style.opacity = '0.14';
+      WORLD_BLOOM_T0 = performance.now();
+
+      void body.offsetWidth;
       body.classList.add('dash-entering');
       ensureEnvLayers(); CACHE_AT = 0;
 
-      // Smooth quartic roll-up on the Hero Net Worth figure
+      // Unhurried quintic roll-up on the Hero Net Worth figure
       var hn = document.getElementById('hero-networth');
       if (hn && typeof formatIndian === 'function') {
         var rawNum = Number(hn.dataset.targetVal || String(hn.innerText || '').replace(/[^0-9.-]/g, ''));
         if (isFinite(rawNum) && rawNum > 0) {
           var myTok = ++HERO_COUNT_TOKEN;
-          var t0 = performance.now() + 90;
-          var dur = 820;
+          var t0 = performance.now() + 420;
+          var dur = 1520;
           hn.innerText = formatIndian(0, false);
           (function tick(now) {
             if (myTok !== HERO_COUNT_TOKEN) return;
             var u = Math.max(0, Math.min(1, (now - t0) / dur));
-            var e = 1 - Math.pow(1 - u, 4);
+            var e = 1 - Math.pow(1 - u, 5);
             hn.innerText = formatIndian(Math.round(rawNum * e), false);
             if (u < 1) requestAnimationFrame(tick);
           })(performance.now());
         }
       }
 
-      setTimeout(function() { window.__envThemeEntranceMoment(); }, 220);
+      setTimeout(function() { window.__envThemeEntranceMoment(); }, 620);
       setTimeout(function() {
         if (typeof syncAllGliders === 'function') syncAllGliders(false);
         if (typeof syncAllSegmentGliders === 'function') syncAllSegmentGliders(false);
-      }, 640);
+      }, 1250);
+      DASH_VEIL_TIMER = setTimeout(function() {
+        var v = document.getElementById('env-arrival-veil');
+        if (v && v.parentNode) v.parentNode.removeChild(v);
+      }, 1500);
       DASH_CLEANUP_TIMER = setTimeout(function() {
         body.classList.remove('dash-entering');
         CACHE_AT = 0;
-      }, 1350);
+      }, 2500);
     };
 
     ensureEnvLayers();
