@@ -892,59 +892,77 @@ function observeRevealItems() {
     });
 
     if (prevView && nextView && prevView !== nextView) {
-      IS_VIEW_TRANSITIONING = true;
-
-      // Clear any previous child styles
-      Array.from(prevView.children).forEach(function(c) { c.style.animation = ''; });
-      Array.from(nextView.children).forEach(function(c) { c.style.animation = ''; });
-
-      var outClass = isForward ? 'stagger-out-left' : 'stagger-out-right';
-      var inClass = isForward ? 'stagger-in-right' : 'stagger-in-left';
-
-      prevView.className = 'view-section active ' + outClass;
-      nextView.className = 'view-section active ' + inClass + ' tab-hologram-landing';
-      requestAnimationFrame(function() {
-        if (thisTransitionToken === VIEW_TRANSITION_TOKEN) {
-          triggerUnifiedGlassFlare(nextView);
-        }
-      });
-
-      var outgoingDone = false;
-      function finishOutgoing() {
-        if (outgoingDone) return;
-        if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
-        outgoingDone = true;
+      var isMobileFast = Boolean(window.matchMedia && window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches);
+      if (isMobileFast) {
+        // Pause background canvas ticks briefly so mobile tab switch gets 100% GPU budget!
+        if (window.__pauseEnvBg) window.__pauseEnvBg(240);
         prevView.className = 'view-section';
-        prevView.classList.remove('stagger-out-left', 'stagger-out-right', 'active');
+        prevView.removeAttribute('data-tab-hologram');
+        nextView.className = 'view-section active mobile-tab-in';
         IS_VIEW_TRANSITIONING = false;
+        window.scrollTo(0, 0);
         nextView.querySelectorAll('.reveal-item').forEach(function(el) { el.classList.add('is-visible'); });
         observeRevealItems();
-        if (viewId === 'yearly') {
-          if (CHART_YEARLY_PILLARS) CHART_YEARLY_PILLARS.resize();
-          if (CHART_YEARLY_ADDED) CHART_YEARLY_ADDED.resize();
-        } else if (viewId === 'dashboard') {
-          if (CHART_NETWORTH) CHART_NETWORTH.resize();
-          if (CHART_ALLOCATION) CHART_ALLOCATION.resize();
-          if (CHART_REACTION) CHART_REACTION.resize();
-          if (CHART_MONTHLY_CHANGE) CHART_MONTHLY_CHANGE.resize();
-        } else if (viewId === 'simulator') {
-          if (typeof CHART_SIMULATOR !== 'undefined' && CHART_SIMULATOR) CHART_SIMULATOR.resize();
-        }
-      }
+        if (window.triggerUnifiedGlassFlare) window.triggerUnifiedGlassFlare(nextView);
+        TAB_HOLOGRAM_CLEANUP_TIMER = setTimeout(function() {
+          if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
+          if (nextView) nextView.classList.remove('mobile-tab-in');
+        }, 280);
+      } else {
+        IS_VIEW_TRANSITIONING = true;
 
-      CURRENT_FINALIZE_TIMER = setTimeout(finishOutgoing, 660);
-
-      setTimeout(function() {
-        if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
-        nextView.classList.remove('stagger-in-right', 'stagger-in-left');
+        // Clear any previous child styles
+        Array.from(prevView.children).forEach(function(c) { c.style.animation = ''; });
         Array.from(nextView.children).forEach(function(c) { c.style.animation = ''; });
-      }, 1300);
 
-      TAB_HOLOGRAM_CLEANUP_TIMER = setTimeout(function() {
-        if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
-        if (nextView) nextView.classList.remove('tab-hologram-landing');
-      }, 4200);
+        var outClass = isForward ? 'stagger-out-left' : 'stagger-out-right';
+        var inClass = isForward ? 'stagger-in-right' : 'stagger-in-left';
 
+        prevView.className = 'view-section active ' + outClass;
+        nextView.className = 'view-section active ' + inClass + ' tab-hologram-landing';
+        requestAnimationFrame(function() {
+          if (thisTransitionToken === VIEW_TRANSITION_TOKEN) {
+            triggerUnifiedGlassFlare(nextView);
+          }
+        });
+
+        var outgoingDone = false;
+        function finishOutgoing() {
+          if (outgoingDone) return;
+          if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
+          outgoingDone = true;
+          prevView.className = 'view-section';
+          prevView.classList.remove('stagger-out-left', 'stagger-out-right', 'active');
+          IS_VIEW_TRANSITIONING = false;
+          nextView.querySelectorAll('.reveal-item').forEach(function(el) { el.classList.add('is-visible'); });
+          observeRevealItems();
+          if (viewId === 'yearly') {
+            if (CHART_YEARLY_PILLARS) CHART_YEARLY_PILLARS.resize();
+            if (CHART_YEARLY_ADDED) CHART_YEARLY_ADDED.resize();
+          } else if (viewId === 'dashboard') {
+            if (CHART_NETWORTH) CHART_NETWORTH.resize();
+            if (CHART_ALLOCATION) CHART_ALLOCATION.resize();
+            if (CHART_REACTION) CHART_REACTION.resize();
+            if (CHART_MONTHLY_CHANGE) CHART_MONTHLY_CHANGE.resize();
+          } else if (viewId === 'simulator') {
+            if (typeof CHART_SIMULATOR !== 'undefined' && CHART_SIMULATOR) CHART_SIMULATOR.resize();
+          }
+        }
+
+        CURRENT_FINALIZE_TIMER = setTimeout(finishOutgoing, 660);
+
+        setTimeout(function() {
+          if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
+          nextView.classList.remove('stagger-in-right', 'stagger-in-left');
+          Array.from(nextView.children).forEach(function(c) { c.style.animation = ''; });
+        }, 1300);
+
+        TAB_HOLOGRAM_CLEANUP_TIMER = setTimeout(function() {
+          if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
+          if (nextView) nextView.classList.remove('tab-hologram-landing');
+        }, 4200);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     } else if (nextView) {
       document.querySelectorAll('.view-section').forEach(function(el) {
         el.className = 'view-section';
@@ -959,13 +977,12 @@ function observeRevealItems() {
       nextView.querySelectorAll('.reveal-item').forEach(function(el) { el.classList.add('is-visible'); });
       IS_VIEW_TRANSITIONING = false;
       observeRevealItems();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       TAB_HOLOGRAM_CLEANUP_TIMER = setTimeout(function() {
         if (thisTransitionToken !== VIEW_TRANSITION_TOKEN) return;
         if (nextView) nextView.classList.remove('tab-hologram-landing');
       }, 4200);
     }
-
-    window.scrollTo({ top: 0, behavior: 'smooth' });
 
     setTimeout(function() {
       if (viewId === 'dashboard') {
@@ -985,7 +1002,7 @@ function observeRevealItems() {
       }
       scrollTimelineChartsToLatest();
       syncAllSegmentGliders(false);
-    }, 80);
+    }, (window.matchMedia && window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches) ? 235 : 80);
   }
 
 /* ==========================================================================
@@ -6826,10 +6843,13 @@ function observeRevealItems() {
     var LAST_CHART_REDRAW = 0;
     var PAGE_HIDDEN = document.hidden;
     var IS_MOBILE_PERF = Boolean(window.matchMedia && window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches);
-    var FRAME_MIN_MS = IS_MOBILE_PERF ? 48 : 32; // ~20fps calm mobile, ~30fps desktop
+    var FRAME_MIN_MS = IS_MOBILE_PERF ? 50 : 32; // ~20fps calm mobile, ~30fps desktop
+    var PAUSE_BG_UNTIL = 0;
+    window.__pauseEnvBg = function(ms) { PAUSE_BG_UNTIL = performance.now() + (ms || 220); };
+    var DPR = IS_MOBILE_PERF ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
     window.addEventListener('resize', function() {
       IS_MOBILE_PERF = Boolean(window.matchMedia && window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches);
-      FRAME_MIN_MS = IS_MOBILE_PERF ? 48 : 32;
+      FRAME_MIN_MS = IS_MOBILE_PERF ? 50 : 32;
     });
 
     function syncThemeUi() {
@@ -7134,7 +7154,7 @@ function observeRevealItems() {
 
     function resize() {
       W = window.innerWidth || 1280; H = window.innerHeight || 800;
-      DPR = Math.min(1.5, window.devicePixelRatio || 1);
+      DPR = IS_MOBILE_PERF ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
       canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
       canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -7371,7 +7391,7 @@ function observeRevealItems() {
 
     function frame(now) {
       requestAnimationFrame(frame);
-      if (PAGE_HIDDEN || now - LAST_RENDER_T < FRAME_MIN_MS) return;
+      if (PAGE_HIDDEN || now < PAUSE_BG_UNTIL || now - LAST_RENDER_T < FRAME_MIN_MS) return;
       LAST_RENDER_T = now;
       var dt = Math.min(0.08, Math.max(0.01, (now - LAST_PHYS_T) / 1000));
       LAST_PHYS_T = now;

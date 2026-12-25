@@ -7135,6 +7135,89 @@
       box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.50) !important;
     }
   }
+
+  /* ==========================================================================
+     V124 ULTRA-SMOOTH MOBILE ENGINE, FROSTED DOCK & MINIMAL ICON HEADER
+     - Disables legacy hidden SVG drift & 4.2s tab-hologram paint storms
+     - Single clean frosted glass pass ONLY on the slim #mobile-dock selector
+     - Crisp 220ms single-view GPU switch on mobile (zero dual-view flicker)
+     ========================================================================== */
+  /* Kill 4 hidden infinite full-screen SVG drift layers behind #theme-bg-canvas */
+  .lighting-stage {
+    display: none !important;
+  }
+  /* Kill legacy 4.2s pseudo-element box-shadow/gradient storms on tab switch */
+  .view-section.tab-hologram-landing *,
+  .view-section.tab-hologram-landing *::before,
+  .view-section.tab-hologram-landing *::after,
+  .view-section.tab-hologram-landing .liquid-slab::before {
+    animation: none !important;
+  }
+  /* Sleek minimal icon-only Lock button & clean spacing */
+  .brand-actions-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 3px;
+  }
+  .btn-lock-vault-header {
+    width: 28px !important;
+    height: 28px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0;
+  }
+  .btn-theme-header {
+    height: 28px !important;
+    padding: 0 11px !important;
+    font-size: 11px !important;
+  }
+  /* Crisp single-view mobile tab transition (no overlapping dual-view flicker!) */
+  @keyframes mobileTabIn {
+    0% { opacity: 0; transform: translate3d(0, 8px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  .view-section.mobile-tab-in {
+    animation: mobileTabIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+  /* Single lightweight frosted glass pass on the slim mobile tab selector ONLY */
+  @media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    #mobile-dock {
+      backdrop-filter: blur(12px) saturate(145%) !important;
+      -webkit-backdrop-filter: blur(12px) saturate(145%) !important;
+    }
+    body[data-env-theme="firefly"] #mobile-dock {
+      background: linear-gradient(160deg, rgba(16, 28, 26, 0.50) 0%, rgba(8, 16, 16, 0.58) 100%) !important;
+      border-color: rgba(110, 231, 183, 0.16) !important;
+      border-top-color: rgba(209, 250, 229, 0.28) !important;
+    }
+    body[data-env-theme="ocean"] #mobile-dock {
+      background: linear-gradient(160deg, rgba(10, 28, 46, 0.48) 0%, rgba(5, 16, 28, 0.56) 100%) !important;
+      border-color: rgba(125, 211, 252, 0.18) !important;
+      border-top-color: rgba(224, 242, 254, 0.30) !important;
+    }
+    body[data-env-theme="nightsky"] #mobile-dock {
+      background: linear-gradient(160deg, rgba(16, 20, 38, 0.50) 0%, rgba(8, 12, 24, 0.58) 100%) !important;
+      border-color: rgba(165, 180, 252, 0.18) !important;
+      border-top-color: rgba(224, 231, 255, 0.30) !important;
+    }
+    /* Reduce GPU layer churn during mobile scroll/tab switch */
+    .liquid-slab {
+      transition: none !important;
+    }
+    .btn-lock-vault-header {
+      width: 26px !important;
+      height: 26px !important;
+    }
+    .btn-theme-header {
+      height: 26px !important;
+      padding: 0 9px !important;
+      font-size: 10.5px !important;
+    }
+  }
   .loading-ring-outer {
     border-top-color: var(--th-accent) !important;
     border-right-color: var(--th-loader-line) !important;
